@@ -15,4 +15,3 @@ The Screen Setup window could be stretched as wide as the screen. The page insid
 
 ## Testing
 Manual: open Screen Setup, drag the right edge. It stops at 980 pt and the content goes edge to edge at every width between 860 and 980.
-

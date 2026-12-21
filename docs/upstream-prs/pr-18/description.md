@@ -28,4 +28,3 @@ Figtree is under the SIL Open Font License 1.1, which allows bundling it with so
 Slide text changes too: themes that ask for Figtree (the default) now render in Figtree on the screens instead of the system font, as the themes were designed. Line widths change slightly, so a long lyric line may wrap differently.
 
 Conflicts with #17 in `Style.swift` (both add a block before `Caps`): keep both.
-

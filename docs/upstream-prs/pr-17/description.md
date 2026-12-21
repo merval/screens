@@ -38,4 +38,3 @@ The red line is the bar's centre.
 ## Not changed
 - The 10 pt clear icons keep their offset (up to 2 px for `text.alignleft`, whose lines sit low in the glyph). Their box is already centred on the cap height, so the guide doesn't move them; the rest is how each symbol is drawn.
 - Figtree, the font `Signal.sans` asks for, isn't bundled, so on a Mac without it the UI falls back to the system font. Separate issue.
-

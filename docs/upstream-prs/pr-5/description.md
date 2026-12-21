@@ -17,4 +17,3 @@ The app UI, web remote, MCP connector, API responses, and NDI labels now use the
 - Debug and release builds passed.
 - Operator window, web remote title, and NDI naming checks passed.
 - Packaging scripts passed shell syntax checks.
-

@@ -34,4 +34,3 @@ When the app is opened with only the laptop (at home, before plugging in), Stage
 BUGFIX: 220 of 220 passed.
 
 Not tested with real displays plugged and unplugged.
-

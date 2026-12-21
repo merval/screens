@@ -15,4 +15,3 @@ Adds websites as a feature: a web page can fill a box on a slide and be a stage 
 This branch is stacked on #20 and #21, so the diff also contains those commits. Merging those first makes this one smaller.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-

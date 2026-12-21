@@ -20,4 +20,3 @@ Dragging stage layout items could flicker or land inaccurately. Deleting a selec
 - All 15 design checks passed, including both new inspector checks.
 
 Fixes #6.
-

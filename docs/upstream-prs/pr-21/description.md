@@ -13,4 +13,3 @@ Builds on #20 (integration of the open fixes and German translation) and adds th
 `Tools/dev/run_selftests.sh BUGFIX` passes 232 of 232.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-

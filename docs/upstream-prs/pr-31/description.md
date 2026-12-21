@@ -26,4 +26,3 @@ Release build of `cuescreens-mcp`, driven over stdio:
 Test 2 was re-run on this branch's build after rebasing onto `main`. `Connector/CueScreens.mcpb` is not rebuilt here. `Tools/make_mcpb.sh` rebuilds it at release.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-

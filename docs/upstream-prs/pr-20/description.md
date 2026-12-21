@@ -14,4 +14,3 @@ This branch contains the German translation (#19) and the open upstream pull req
 - Sidebar tabs fit German labels; the sidebar date follows the chosen date style.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
