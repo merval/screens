@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds "Churchfront Screens.app" into ./Release. Usage: Tools/make_app.sh [debug|release]
+# Builds "Screens.app" into ./Release. Usage: Tools/make_app.sh [debug|release]
 # FAST=1 builds for this Mac only (about half the time), for trying changes; leave it off for a release.
 set -e
 cd "${0:A:h}/.."
@@ -34,7 +34,9 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d.%H%M%S)" "$APP/Contents/Info.plist"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 # The Claude connector rides inside the app for the Add to Claude button.
-[[ -f Connector/CueScreens.mcpb ]] || Tools/make_mcpb.sh
+if [[ ! -f Connector/CueScreens.mcpb || Connector/manifest.json -nt Connector/CueScreens.mcpb || "$BIN" -nt Connector/CueScreens.mcpb ]]; then
+  Tools/make_mcpb.sh
+fi
 cp Connector/CueScreens.mcpb "$APP/Contents/Resources/"
 # Public domain Bibles (the KJV), read by the Bible tool.
 cp -R Resources/Bibles "$APP/Contents/Resources/"

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# A release build of Churchfront Screens for other Macs: universal, signed as
+# A release build of Screens for other Macs: universal, signed as
 # Churchfront LLC (Developer ID, hardened runtime with
 # Tools/release.entitlements, timestamp), notarized, stapled, zipped into
 # Release/. Uses the same certificate and `churchfront-notary` profile as
@@ -10,7 +10,8 @@ IDENTITY="Developer ID Application: Churchfront LLC (MKNXXJNQ5L)"
 PROFILE=churchfront-notary
 W=$(mktemp -d -t cuescreensrelease)
 MCPB_IDENTITY="$IDENTITY" Tools/make_mcpb.sh
-Tools/make_app.sh release
+# App packaging can rebuild the connector, so keep the release identity available there too.
+MCPB_IDENTITY="$IDENTITY" Tools/make_app.sh release
 APP_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" Resources/Info.plist)
 APP="Release/$APP_NAME.app"
 codesign --force --deep --options runtime --timestamp \

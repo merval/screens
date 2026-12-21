@@ -392,12 +392,22 @@ final class Store {
     /// True while the app is answering a click, drag or key the operator just made, so changes that arrive from
     /// the network or a timer are left out of undo.
     nonisolated(unsafe) static var testActing = false     // MacKeysSelfTest stands in for the operator
+    nonisolated(unsafe) private static var explicitOperatorEdit = false
+    /// A discrete UI command is an undo step even when invoked by accessibility rather
+    /// than a mouse event. Keep it separate from surrounding typing or dragging bursts.
+    func performOperatorEdit(_ body: () -> Void) {
+        let was = Self.explicitOperatorEdit
+        Self.explicitOperatorEdit = true
+        lastUndoKey = ""
+        defer { Self.explicitOperatorEdit = was; lastUndoKey = "" }
+        body()
+    }
     /// Runs `body` as if the operator did it (self-tests).
     static func withTestActing(_ body: () -> Void) { let was = testActing; testActing = true; body(); testActing = was }
     /// True while a connector tool runs (its changes become one undo step, below).
     nonisolated(unsafe) static var connectorActing = false
     private static func operatorIsActing() -> Bool {
-        if testActing { return true }
+        if testActing || explicitOperatorEdit { return true }
         guard let e = NSApp?.currentEvent else { return false }
         let input: Set<NSEvent.EventType> = [.keyDown, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown,
                                              .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel]

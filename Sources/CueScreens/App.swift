@@ -349,6 +349,7 @@ struct CueScreensCommands: Commands {
             Button("Customize Show Mode...") { UIState.shared.customizeShowMode() }
             Button("Looks, Themes and Stage...") { DesignWindow.open() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
+            Button("Themes…") { DesignWindow.open(.themes(nil)) }
             Button(UIState.shared.monitorsOff ? "Show Program and Next" : "Hide Program and Next") { UIState.shared.monitorsOff.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .option])
             Button(UIState.shared.playlistBinOpen ? "Hide Playlists" : "Show Playlists") { UIState.shared.playlistBinOpen.toggle() }

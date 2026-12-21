@@ -25,6 +25,9 @@ those builds do not include changes specific to this repository.
 
 - **Services:** songs, sermons, scripture and announcements in a service order, with arrangements, chord charts and
   notes. The KJV Bible is built in.
+- **Song themes:** use the visible Theme button beside a song's slides or in its editor to preview, create, edit
+  and apply reusable themes. Choose Keep custom formatting or Apply theme to all lyrics before applying.
+  Default Song Theme updates songs following the library default; individual theme choices stay intact.
 - **Screens and looks:** any number of screens, each showing its own layers (media, slide, announcements, overlays,
   messages). A look decides what each screen shows, so the stream can get lower thirds while the room gets full
   screen lyrics. Canvases spread one picture across several LED walls.
@@ -46,7 +49,7 @@ those builds do not include changes specific to this repository.
 
 ```sh
 swift build                      # debug build, self-tests included
-Tools/make_app.sh release        # makes "Release/Churchfront Screens.app"
+Tools/make_app.sh release        # makes "Release/Screens.app"
 ```
 
 Blackmagic DeckLink output needs Blackmagic's Desktop Video SDK headers, which are not included. See
@@ -82,7 +85,7 @@ All of these are off until the operator turns them on in Setup.
 - **MIDI note map:** notes on one channel select playlists and items, fire slides, clear layers and run macros, with
   the velocity as the number. The default numbers follow the layout in ProPresenter's published MIDI settings.
 - **Presentation API:** answers the documented requests of ProPresenter's published network API on a port of its own,
-  so playback and show apps built for that API can drive Churchfront Screens. It has no password, as that API has
+  so playback and show apps built for that API can drive Screens. It has no password, as that API has
   none: other computers reach it only when Setup > Network allows them.
 - **Follow ProPresenter:** reads ProPresenter's live slide through its published API (read only) and shows the same
   slide here, for a stream or stage output beside ProPresenter.
@@ -109,7 +112,7 @@ described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CH
 ## License
 
 Apache 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). ProPresenter is a registered trademark of Renewed Vision,
-LLC; Churchfront Screens is an independent project and is not affiliated with Renewed Vision. Other product names
+LLC; Screens is an independent project and is not affiliated with Renewed Vision. Other product names
 are trademarks of their owners and are used only to describe compatibility.
 
 ## Upstream changes and preserved PRs

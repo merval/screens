@@ -126,6 +126,14 @@ enum DesignSelfTest {
         d.pick = .stage(store.show.stageLayouts.first?.id)
         await capture(DesignView(), CGSize(width: 1320, height: 860), "6-design-stage")
 
+        // Theme discovery and application are visible at laptop widths as well as in the chooser.
+        var sample = Presentation(name: "Theme preview", groups: [SlideGroup(name: "Verse", color: .white, slides: [.text("Morning light\nA new day")])])
+        sample.groups[0].slides[0].elements[0].style = TextStyle()
+        store.update(sample)
+        await capture(ThemeChooser(presentation: store.binding(sample.id), close: {}), CGSize(width: 600, height: 680), "7-theme-chooser")
+        await capture(EditorView(presentationID: sample.id), CGSize(width: 1120, height: 760), "8-editor-theme")
+        store.delete(sample.id)
+
         // Back as found: this test shares Show mode's preference with the real app.
         store.editShow { $0.showProfile = savedProfile }
         ui.customizingShow = false

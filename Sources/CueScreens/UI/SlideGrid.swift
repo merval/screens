@@ -511,7 +511,7 @@ struct SlideGrid: View {
                     .background(RoundedRectangle(cornerRadius: Signal.rSM).fill(open ? Signal.accent.opacity(0.12) : Signal.surfaceRaised.opacity(0.6)))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(open ? "Hide the settings" : "Show the settings: arrangement, theme, chords, intro, timing")
+                .buttonStyle(.plain).help(open ? "Hide the settings" : "Show the settings: arrangement, chords, intro, timing")
                 if !ui.showMode, ui.gate(.editSlides) == .open {
                     // A new slide at the end (the grid's big New slide tile took a whole cell).
                     Button { ui.newSlideAfter = NewSlideRequest(presentationID: p.id, after: nil) } label: {
@@ -528,6 +528,11 @@ struct SlideGrid: View {
                     .help("Open this presentation in the editor")
             }
             .padding(.horizontal, 14).frame(height: 46)
+            HStack {
+                ThemePicker(presentation: store.binding(p.id))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.bottom, 8)
             if open {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { controls(p); Spacer(minLength: 0) }
@@ -595,11 +600,6 @@ struct SlideGrid: View {
             }
             .labelsHidden().fixedSize().help("Arrangement")
         }
-        ThemePicker(presentation: p) { v in
-            guard ui.allows(.editSlides), var c = store.presentation(p.id) else { return }
-            c.themeID = v; store.update(c)
-        }
-        .fixedSize()
         chordsMenu(p)
     }
 }

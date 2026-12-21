@@ -189,22 +189,17 @@ struct EditorView: View {
         if !full && !asText { summaryMenu } else { headerPickers }
     }
 
-    /// Type, theme and arrangement in one quiet menu, shown as a one-line summary.
+    /// Type and arrangement stay together; the theme has its own visible control.
     private var summaryMenu: some View {
         let pr = p.wrappedValue
         let arr = pr.arrangements.first { $0.id == pr.arrangementID }?.name
-        let parts: [String] = [pr.kind.title, store.baseTheme(for: pr).name] + (pr.arrangements.isEmpty ? [] : [arr ?? "As written"])
+        let parts: [String] = [pr.kind.title] + (pr.arrangements.isEmpty ? [] : [arr ?? "As written"])
         return Menu {
             Picker("Type", selection: Binding(get: { pr.kind }, set: { k in
                 p.wrappedValue.kind = k
                 if k == .announcement { p.wrappedValue.loops = true }
             })) {
                 ForEach(PresentationKind.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
-            }
-            Picker("Theme", selection: Binding(get: { pr.themeID }, set: { p.wrappedValue.themeID = $0 })) {
-                Text("\(pr.kind.plural) theme (\(store.typeTheme(pr.kind)?.name ?? store.defaultTheme.name))").tag(UUID?.none)
-                Divider()
-                ForEach(store.show.themes) { Text($0.name).tag(Optional($0.id)) }
             }
             if !pr.arrangements.isEmpty {
                 Picker("Arrangement", selection: p.arrangementID) {
@@ -220,7 +215,7 @@ struct EditorView: View {
             .font(Signal.sans(11, .medium)).foregroundStyle(Signal.inkMuted)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help("Type, theme and arrangement")
+        .help("Type and arrangement")
     }
 
     @ViewBuilder private var headerPickers: some View {
@@ -231,7 +226,6 @@ struct EditorView: View {
             ForEach(PresentationKind.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
         }.labelsHidden().frame(width: 150)
             .help("The type: announcements play on the Announcements layer, everything else on the Slide layer")
-        ThemePicker(presentation: p.wrappedValue) { p.wrappedValue.themeID = $0 }.frame(width: 220)
     }
 
     @ViewBuilder private var headerSettings: some View {
@@ -247,7 +241,8 @@ struct EditorView: View {
 
     /// The simple editor puts adding things here; the full one its build, transitions and loop settings.
     @ViewBuilder private var middle: some View {
-        if full || asText { headerSettings } else { EmptyView() }
+        ThemePicker(presentation: p, beforeApply: { lastChange = .distantPast })
+        if full || asText { headerSettings }
     }
 
     @ViewBuilder private var arrangementPicker: some View {
@@ -1038,23 +1033,6 @@ enum PlacedMedia {
         var media = m
         if media.kind == .video { media.muted = true }
         return SlideElement(kind: .media, box: Box(x: (canvasSize.width - w) / 2, y: (canvasSize.height - h) / 2, w: w, h: h), media: media)
-    }
-}
-
-/// A presentation's theme: its type's (the usual) or one of its own.
-struct ThemePicker: View {
-    var presentation: Presentation
-    var set: (UUID?) -> Void
-    var store = Store.shared
-
-    var body: some View {
-        Picker("", selection: Binding(get: { presentation.themeID }, set: set)) {
-            Text("\(presentation.kind.plural) theme (\(store.typeTheme(presentation.kind)?.name ?? store.defaultTheme.name))").tag(UUID?.none)
-            Divider()
-            ForEach(store.show.themes) { Text($0.name).tag(Optional($0.id)) }
-        }
-        .labelsHidden()
-        .help("Theme. Leave it on the \(presentation.kind.plural.lowercased()) theme to follow the type; pick another to override it for this one.")
     }
 }
 

@@ -371,9 +371,10 @@ struct ThemeEditor: View {
     /// Which types this theme is the default for, as switches, and who picked it on their own.
     private var usedBy: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Caps("Default theme for")
+            DefaultSongThemeControl()
+            Caps("Default theme for other types")
             FlowRow(spacing: 6) {
-                ForEach(PresentationKind.allCases, id: \.self) { k in
+                ForEach(PresentationKind.allCases.filter { $0 != .song }, id: \.self) { k in
                     let on = store.show.typeThemes?[k.rawValue] == theme.id
                     Button {
                         store.setTypeTheme(k, on ? nil : theme.id)

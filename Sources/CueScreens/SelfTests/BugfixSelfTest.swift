@@ -32,6 +32,7 @@ enum BugfixSelfTest {
             backupsAndMedia(check)
             libraryLocation(check)
             songsWordsOnly(check)
+            ThemeSelfTest.run(check)
             canvasHold(check)
             vocalFollower(check)
             renameInPlace(check)
@@ -54,6 +55,7 @@ enum BugfixSelfTest {
     private static func slide(_ s: String) -> Slide { .text(s) }
 
     private static func ndiNames(_ check: (String, Bool) -> Void) {
+        check("names.applicationName", AppIdentity.name == "Screens")
         let custom = NDIOutputs.sourceName("MainDisplay", screenName: "Room")
         check("names.ndiCustom", custom == "MainDisplay")
         let fallback = NDIOutputs.sourceName("", screenName: "Stage")

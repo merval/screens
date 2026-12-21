@@ -1,3 +1,3 @@
 public enum AppIdentity {
-    public static let name = "Churchfront Screens"
+    public static let name = "Screens"
 }
