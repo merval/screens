@@ -1,16 +1,25 @@
-# Churchfront Screens
+# Screens
 
-[![Build](https://github.com/Churchfront/churchfront-screens/actions/workflows/build.yml/badge.svg)](https://github.com/Churchfront/churchfront-screens/actions/workflows/build.yml)
+> Independently maintained at [merval/screens](https://github.com/merval/screens), based on
+> [Churchfront Screens](https://github.com/Churchfront/churchfront-screens).
+> This project is not affiliated with or endorsed by Churchfront.
+
+[![Build](https://github.com/merval/screens/actions/workflows/build.yml/badge.svg)](https://github.com/merval/screens/actions/workflows/build.yml)
 
 A native Mac presentation app for churches: lyrics, scripture, sermon slides, media and announcements across every
 screen in the room, the stage and the stream. It can be set up and run by talking to it through Claude.
 
-Made by [Churchfront](https://churchfront.com).
+Originally developed by [Churchfront](https://churchfront.com). This repository is independently maintained by
+[merval](https://github.com/merval). Original copyright and attribution notices are preserved in
+[LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Download
 
-The signed, notarized app is free with a Churchfront account: [churchfront.com/churchfront-screens](https://churchfront.com/churchfront-screens/).
-It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building from source is below.
+This independently maintained project does not publish signed, notarized releases yet. Build from source using
+the instructions below. It runs on Macs with Apple silicon (M1 or later), macOS 14 or later.
+
+Churchfront distributes its own builds separately at [churchfront.com/churchfront-screens](https://churchfront.com/churchfront-screens/);
+those builds do not include changes specific to this repository.
 
 ## What it does
 
@@ -102,3 +111,9 @@ described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CH
 Apache 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). ProPresenter is a registered trademark of Renewed Vision,
 LLC; Churchfront Screens is an independent project and is not affiliated with Renewed Vision. Other product names
 are trademarks of their owners and are used only to describe compatibility.
+
+## Upstream changes and preserved PRs
+
+See [the maintenance guide](docs/MAINTENANCE.md) for selective imports from Churchfront and
+[the preserved upstream PR index](docs/upstream-prs/README.md) for the code snapshots and review context
+of all 20 upstream PRs open at the initial migration snapshot. These archives are separate from `main`.

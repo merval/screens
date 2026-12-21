@@ -1,0 +1,48 @@
+[
+  {
+    "url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/comments/7363931273",
+    "html_url": "https://github.com/Churchfront/churchfront-screens/pull/12#issuecomment-7363931273",
+    "issue_url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/12",
+    "id": 7363931273,
+    "node_id": "IC_kwDOWCHQ-c8AAAABtuysiQ",
+    "user": {
+      "login": "santymrk2",
+      "id": 69694846,
+      "node_id": "MDQ6VXNlcjY5Njk0ODQ2",
+      "avatar_url": "https://avatars.githubusercontent.com/u/69694846?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/santymrk2",
+      "html_url": "https://github.com/santymrk2",
+      "followers_url": "https://api.github.com/users/santymrk2/followers",
+      "following_url": "https://api.github.com/users/santymrk2/following{/other_user}",
+      "gists_url": "https://api.github.com/users/santymrk2/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/santymrk2/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/santymrk2/subscriptions",
+      "organizations_url": "https://api.github.com/users/santymrk2/orgs",
+      "repos_url": "https://api.github.com/users/santymrk2/repos",
+      "events_url": "https://api.github.com/users/santymrk2/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/santymrk2/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "created_at": "2026-12-03T01:05:04Z",
+    "updated_at": "2026-12-03T01:05:04Z",
+    "body": "### Before / after\n\nRendered from debug builds of `main` and of this branch on a throwaway library, on a Mac with three displays (two 1920 \u00d7 1080 side by side, the built-in Retina below). No screen was assigned to a display.\n\n**Before:** display 2 sits on top of display 1 and covers its badge.\n![before](https://raw.githubusercontent.com/santymrk2/churchfront-screens/pr-screenshots/devices-before.png)\n\n**After:** each tile stays in its place and shows what fits (here the number and the Operator badge). Name and resolution are in the tooltip.\n![after](https://raw.githubusercontent.com/santymrk2/churchfront-screens/pr-screenshots/devices-after.png)",
+    "author_association": "NONE",
+    "reactions": {
+      "url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/comments/7363931273/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "performed_via_github_app": null,
+    "minimized": null
+  }
+]
