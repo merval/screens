@@ -64,6 +64,12 @@ struct CueScreensApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
+        if PreviewRuntime.isActive {
+            #if DEBUG
+            PreviewSelfTest.runIfAsked()
+            #endif
+            return
+        }
         NSApp.setActivationPolicy(.regular)
         MainActor.assumeIsolated {
             _ = Store.shared
@@ -341,7 +347,7 @@ struct CueScreensCommands: Commands {
             Button("Adjust Timing...") { UIState.shared.showTiming = true }
                 .keyboardShortcut("t", modifiers: [.command, .option])
                 .disabled(UIState.shared.presentationID == nil)
-            Button("Bible...") { if UIState.shared.allows(.editLibrary) { UIState.shared.showBible = true } }
+            Button("Bible...") { UIState.shared.showBible = true }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
         }
         CommandGroup(after: .sidebar) {
@@ -391,6 +397,7 @@ struct CueScreensCommands: Commands {
 @MainActor
 enum AppLaunch {
     static func startServices() {
+        guard !PreviewRuntime.isActive else { return }
         // The engine test is a second copy of the app: no ports, no connector. So are the library
         // test and CUESCREENS_GUITEST, a copy to drive by hand beside the operator's own.
         let env = ProcessInfo.processInfo.environment

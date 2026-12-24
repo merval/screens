@@ -1,0 +1,15 @@
+{
+  "originHash" : "6d66b80e56eab8fa5275347685c24b2c80157153ab5a7b42cca70f0267598aa3",
+  "pins" : [
+    {
+      "identity" : "bible-api-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/HelloAOLab/bible-api-swift.git",
+      "state" : {
+        "revision" : "2412d51da9df69f9cd9b97cb20caf27c876a796a",
+        "version" : "1.16.0"
+      }
+    }
+  ],
+  "version" : 3
+}

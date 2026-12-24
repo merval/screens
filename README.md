@@ -47,6 +47,29 @@ those builds do not include changes specific to this repository.
 
 ## Building
 
+Click **Bible** in the toolbar or press **⇧⌘B**. Type a reference or choose a book, chapter,
+and verse. **Show live** sends an individual preview slide to the screens. **⌘Return** starts
+at the first slide. Next and Previous step through the temporary passage. Closing the picker
+keeps it live. **Clear scripture** clears it. Only **Make slides** and **Add to service** save it.
+
+In the Bible picker, choose **Download…** to search the [Free Use Bible API](https://bible.helloao.org/)
+by translation name, language or ID. Screens lists editions the API marks as public domain.
+Downloads need an internet connection once and stay in the current library for offline use.
+The [Swift SDK](https://github.com/HelloAOLab/bible-api-swift) provides the catalog and complete editions.
+
+Choose **Import Bible…** to select a local JSON file. Screens validates it against
+[Bible.schema.json](Resources/Bible.schema.json), saves a copy in the library's `Bibles` folder,
+and selects it for preview and slides. Use a unique abbreviation for each translation.
+
+Bundled translations in `Resources/Bibles/*.json` use the same schema.
+Chapter and verse numbers start at 1 and follow array order. Use JSON `null` for a verse
+omitted from the main text, including one printed only in a footnote. For example, if Acts 8:37
+is omitted, entries 36–38 look like `["Verse 36", null, "Verse 38"]`. Slides skip the gap and
+keep verse 38 numbered 38. Check numbering against the source because the schema cannot detect
+a deleted slot. To validate locally, install
+`jsonschema` in a Python 3 virtual environment and run `python3 Tools/dev/validate_bibles.py`.
+For editor validation, add `"$schema": "../Bible.schema.json"` to the translation object.
+
 ```sh
 swift build                      # debug build, self-tests included
 Tools/make_app.sh release        # makes "Release/Screens.app"

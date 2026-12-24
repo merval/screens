@@ -46,7 +46,8 @@ struct SlideLowerThirdLiveControls: View {
     }
 }
 
-private struct SlideLowerThirdSettings: View {
+struct SlideLowerThirdSettings: View {
+    var standalone = false
     @Binding var assignment: SlideLowerThird?
     var slideID: UUID
     var allowsAutomaticTake: Bool
@@ -56,7 +57,7 @@ private struct SlideLowerThirdSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Slide lower third").font(.headline)
+            if !standalone { Text("Slide lower third").font(.headline) }
             if assignment == nil {
                 Button("Add lower third") { assignment = SlideLowerThird() }
             } else {
@@ -106,7 +107,7 @@ private struct SlideLowerThirdSettings: View {
                     Toggle("Take automatically with slide", isOn: Binding(
                         get: { assignment?.manualOnly != true },
                         set: { assignment?.manualOnly = $0 ? nil : true }))
-                } else {
+                } else if !standalone {
                     Text("Use Take to show a lower third for an announcement.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -123,15 +124,17 @@ private struct SlideLowerThirdSettings: View {
                         Text("seconds").foregroundStyle(.secondary)
                     }
                 }
-                HStack {
-                    if let assignment { SlideLowerThirdLiveControls(assignment: assignment, slideID: slideID) }
-                    Spacer()
-                    Button("Remove lower third", role: .destructive) {
-                        let live = Live.shared
-                        for screenID in live.lowerThirds.keys where live.lowerThirds[screenID]?.slideID == slideID {
-                            live.clearLowerThird(on: screenID)
+                if !standalone {
+                    HStack {
+                        if let assignment { SlideLowerThirdLiveControls(assignment: assignment, slideID: slideID) }
+                        Spacer()
+                        Button("Remove lower third", role: .destructive) {
+                            let live = Live.shared
+                            for screenID in live.lowerThirds.keys where live.lowerThirds[screenID]?.slideID == slideID {
+                                live.clearLowerThird(on: screenID)
+                            }
+                            assignment = nil
                         }
-                        assignment = nil
                     }
                 }
             }

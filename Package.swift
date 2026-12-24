@@ -8,6 +8,9 @@ let package = Package(
         .executable(name: "CueScreens", targets: ["CueScreens"]),
         .executable(name: "cuescreens-mcp", targets: ["CueScreensMCP"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/HelloAOLab/bible-api-swift.git", from: "1.16.0"),
+    ],
     targets: [
         .target(name: "ScreensIdentity"),
         // The Claude connector: a stdio MCP server that forwards to the app.
@@ -29,7 +32,7 @@ let package = Package(
         .target(name: "NDIBridge", path: "Sources/NDIBridge"),
         .executableTarget(
             name: "CueScreens",
-            dependencies: ["DeckLinkBridge", "NDIBridge", "ScreensIdentity"],
+            dependencies: ["DeckLinkBridge", "NDIBridge", "ScreensIdentity", .product(name: "FreeUseBibleAPI", package: "bible-api-swift")],
             path: "Sources/CueScreens",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [

@@ -292,3 +292,11 @@ struct StageLayoutEditor: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Stage layout") {
+    ScreensPreview { StageLayoutEditor(layout: Store.shared.showBinding.stageLayouts[0]) }
+        .padding(18)
+        .frame(width: 1160, height: 760)
+}
+#endif

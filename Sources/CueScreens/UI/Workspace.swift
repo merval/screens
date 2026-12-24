@@ -19,53 +19,47 @@ struct MainView: View {
             // What runs by itself, in reach everywhere but Engineer (which is only the I/O).
             if ui.mode != .engineer && !ui.customizingShow { ClockStrip() }
             CustomizeShowBanner()
-            if ui.mode == .engineer {
-                EngineerWorkspace()
-            } else if ui.mode == .broadcast {
-                BroadcastWorkspace()
-            } else if ui.mode == .program && !ui.sidebar.showsSlides {
-                // Programmer's Looks and Canvases pages, beside the same sidebar.
-                HSplitView {
-                    Sidebar().frame(minWidth: SidebarWidth.minimum, idealWidth: SidebarWidth.opening, maxWidth: 360)
-                        .layoutPriority(0)
-                    Group {
-                        if ui.sidebar == .looks { LooksPage() } else { CanvasPage() }
-                    }
-                    .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutPriority(1)
+            serviceWorkspace
+        }
+        .background(Signal.bg)
+        .foregroundStyle(Signal.ink)
+        .font(Signal.body)
+        .tint(Signal.accent)
+        .acceptsPictures("Add images to Media") { _, _ in }
+        .onChange(of: store.show.screens) { OutputWindows.shared.sync() }
+        .onAppear { SidebarWidth.openNarrow(); DesignWindow.shared.opener = openWindow }
+        .sheet(isPresented: $ui.showLyricPaste) { LyricPasteSheet() }
+        .sheet(isPresented: $ui.showImport) { ImportSheet() }
+        .sheet(isPresented: $ui.showTiming) { if let id = ui.presentationID { TimingEditor(presentationID: id) } }
+        .sheet(item: $ui.newSlideAfter) { NewSlideSheet(request: $0) }
+    }
+
+    @ViewBuilder private var serviceWorkspace: some View {
+        if ui.mode == .engineer || ui.mode == .broadcast {
+            if ui.showBible { BibleWorkspace() }
+            else if ui.mode == .engineer { EngineerWorkspace() }
+            else { BroadcastWorkspace() }
+        } else if ui.mode == .program && !ui.sidebar.showsSlides {
+            HSplitView {
+                Sidebar().frame(minWidth: SidebarWidth.minimum, idealWidth: SidebarWidth.opening, maxWidth: 360)
+                    .layoutPriority(0)
+                Group {
+                    if ui.showBible { BibleWorkspace() }
+                    else if ui.sidebar == .looks { LooksPage() }
+                    else { CanvasPage() }
                 }
-            } else {
+                .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
+            }
+        } else {
             // Both side columns drag out as far as the center's minimum allows,
             // half the window and more.
             HSplitView {
                 Sidebar().frame(minWidth: SidebarWidth.minimum, idealWidth: SidebarWidth.opening, maxWidth: .infinity)
                     .layoutPriority(0)
-                GeometryReader { geo in
-                    let total = Double(geo.size.height)
-                    let dock = !ui.browserVisible ? 0 : min(ui.dockHeight, max(UIState.dockMin, total - ui.monitorHeight - 140))
-                    let monitors = !ui.monitorsVisible ? 0 : min(ui.monitorHeight, max(UIState.monitorMin, total - dock - 140))
-                    VStack(spacing: 0) {
-                        if ui.monitorsVisible {
-                            Monitors().frame(height: CGFloat(monitors)).showGate(.monitors)
-                            // The monitors' bottom edge drags too: down for bigger monitors, up for more slides.
-                            ResizeHandle(value: $ui.monitorHeight, range: UIState.monitorMin...max(UIState.monitorMin, total - dock - 140),
-                                         reset: UIState.monitorDefault, growsDown: true)
-                        }
-                        // The show's transitions, in reach. Edit mode only.
-                        if ui.mode == .program { TransitionBar(); Hairline() }
-                        GateChips(gates: [.fireSlides, .editSlides])
-                        SlideArea().frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // The service order is its own strip under the slides, apart from the media and audio browser.
-                        if ui.serviceVisible { Hairline(); ServiceStrip() }
-                        if ui.browserVisible {   // Show mode hides the media and audio browser unless the church opens it
-                            ResizeHandle(value: $ui.dockHeight, range: UIState.dockMin...max(UIState.dockMin, total - monitors - 140),
-                                         reset: UIState.dockDefault, growsDown: false)
-                            BottomDock().frame(height: CGFloat(dock)).showGate(.bottomDock)
-                        }
-                    }
-                }
-                .frame(minWidth: 420, maxWidth: .infinity)
-                .layoutPriority(1)
+                serviceCenter
+                    .frame(minWidth: 420, maxWidth: .infinity)
+                    .layoutPriority(1)
                 if ui.mode == .program && !ui.customizingShow {
                     ProgrammerInspector().frame(minWidth: 300, idealWidth: 340, maxWidth: .infinity)
                         .layoutPriority(0)
@@ -74,19 +68,47 @@ struct MainView: View {
                         .layoutPriority(0)
                 }
             }
+        }
+    }
+
+    private var serviceCenter: some View {
+        GeometryReader { geo in
+            let total = Double(geo.size.height)
+            let dock = ui.showBible || !ui.browserVisible ? 0 : min(ui.dockHeight, max(UIState.dockMin, total - ui.monitorHeight - 140))
+            let monitors = !ui.monitorsVisible ? 0 : min(ui.monitorHeight, max(UIState.monitorMin, total - dock - 140))
+            VStack(spacing: 0) {
+                if ui.monitorsVisible {
+                    Monitors().frame(height: CGFloat(monitors)).showGate(.monitors)
+                    // The monitors' bottom edge drags too: down for bigger monitors, up for more slides.
+                    ResizeHandle(value: $ui.monitorHeight, range: UIState.monitorMin...max(UIState.monitorMin, total - dock - 140),
+                                 reset: UIState.monitorDefault, growsDown: true)
+                }
+                if ui.showBible {
+                    GeometryReader { space in
+                        // Constrain the workspace to the area below the monitor divider.
+                        let width = max(space.size.width, 840)
+                        let height = max(space.size.height, 620)
+                        let scale = min(space.size.width / width, space.size.height / height)
+                        BibleWorkspace()
+                            .frame(width: width, height: height)
+                            .scaleEffect(scale, anchor: .topLeading)
+                    }
+                    .clipped()
+                } else {
+                    // The show's transitions, in reach. Edit mode only.
+                    if ui.mode == .program { TransitionBar(); Hairline() }
+                    GateChips(gates: [.fireSlides, .editSlides])
+                    SlideArea().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // The service order is its own strip under the slides, apart from the media and audio browser.
+                    if ui.serviceVisible { Hairline(); ServiceStrip() }
+                    if ui.browserVisible {   // Show mode hides the media and audio browser unless the church opens it
+                        ResizeHandle(value: $ui.dockHeight, range: UIState.dockMin...max(UIState.dockMin, total - monitors - 140),
+                                     reset: UIState.dockDefault, growsDown: false)
+                        BottomDock().frame(height: CGFloat(dock)).showGate(.bottomDock)
+                    }
+                }
             }
         }
-        .background(Signal.bg)
-        .foregroundStyle(Signal.ink)
-        .font(Signal.body)
-        .tint(Signal.accent)
-        .onChange(of: store.show.screens) { OutputWindows.shared.sync() }
-        .onAppear { SidebarWidth.openNarrow(); DesignWindow.shared.opener = openWindow }
-        .sheet(isPresented: $ui.showLyricPaste) { LyricPasteSheet() }
-        .sheet(isPresented: $ui.showImport) { ImportSheet() }
-        .sheet(isPresented: $ui.showTiming) { if let id = ui.presentationID { TimingEditor(presentationID: id) } }
-        .sheet(isPresented: $ui.showBible) { BibleSheet() }
-        .sheet(item: $ui.newSlideAfter) { NewSlideSheet(request: $0) }
     }
 }
 
@@ -153,6 +175,10 @@ struct Toolbar: View {
     /// Show or hide the service rail and the media and audio browser from the top bar.
     private var paneButtons: some View {
         HStack(spacing: 2) {
+            Button { ui.showBible.toggle() } label: {
+                Label("Bible", systemImage: "book.closed").font(Signal.sans(12))
+            }
+            .help(ui.showBible ? "Return to the workspace" : "Look up scripture (Shift Command B)")
             paneButton("list.bullet.rectangle", on: ui.serviceVisible, help: ui.serviceOff ? "Show the service (Command Option 1)" : "Hide the service (Command Option 1)") { ui.serviceOff.toggle() }
             if ui.mode == .program {
                 paneButton("square.grid.2x2", on: ui.browserVisible && ui.bottom == .macros, help: "Macros: drag one onto a slide") { ui.toggleBrowser(.macros) }
@@ -413,6 +439,13 @@ struct ServiceStrip: View {
         }
         .frame(height: 40)
         .background(Brand.panel)
+        .acceptsPictures("Append images to service", requires: .editPlaylist) { refs, _ in
+            guard let id = pl?.id else { return }
+            store.editShow { show in
+                guard let i = show.playlists.firstIndex(where: { $0.id == id }) else { return }
+                show.playlists[i].items += refs.map { PlaylistItem(kind: .media($0)) }
+            }
+        }
     }
 
     private func liveIndex(_ pl: Playlist) -> Int? { live.slide?.playlistID == pl.id ? live.slide?.itemIndex : nil }
@@ -751,8 +784,8 @@ enum SidebarWidth {
     static let inspectorDefault: CGFloat = 508
     private static var observer: Any?
 
-    static var sidebar: CGFloat { CGFloat(UserDefaults.standard.object(forKey: "sidebarWidth") as? Double ?? Double(opening)) }
-    static var inspector: CGFloat { CGFloat(UserDefaults.standard.object(forKey: "inspectorWidth") as? Double ?? Double(inspectorDefault)) }
+    static var sidebar: CGFloat { CGFloat(PreviewRuntime.preferences.object(forKey: "sidebarWidth") as? Double ?? Double(opening)) }
+    static var inspector: CGFloat { CGFloat(PreviewRuntime.preferences.object(forKey: "inspectorWidth") as? Double ?? Double(inspectorDefault)) }
 
     static func openNarrow() {
         // After the first layout and the first-launch window fit.
@@ -768,8 +801,8 @@ enum SidebarWidth {
                 observer = NotificationCenter.default.addObserver(forName: NSSplitView.didResizeSubviewsNotification, object: split, queue: .main) { n in
                     guard let s = n.object as? NSSplitView, s.arrangedSubviews.count >= 3,
                           n.userInfo?["NSSplitViewDividerIndex"] != nil else { return }   // a drag, not a window resize
-                    UserDefaults.standard.set(Double(s.arrangedSubviews[0].frame.width), forKey: "sidebarWidth")
-                    UserDefaults.standard.set(Double(s.arrangedSubviews[2].frame.width), forKey: "inspectorWidth")
+                    PreviewRuntime.preferences.set(Double(s.arrangedSubviews[0].frame.width), forKey: "sidebarWidth")
+                    PreviewRuntime.preferences.set(Double(s.arrangedSubviews[2].frame.width), forKey: "inspectorWidth")
                 }
             }
         }
@@ -781,3 +814,10 @@ enum SidebarWidth {
         return nil
     }
 }
+
+#if DEBUG
+#Preview("Show and Edit windows") {
+    ScreensPreview { WorkspaceCanvasPreview() }
+        .frame(width: 1560, height: 940)
+}
+#endif

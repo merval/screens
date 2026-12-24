@@ -128,7 +128,7 @@ final class UIState {
         }
     }
     enum Tool: String, CaseIterable {
-        case timers = "Timers", messages = "Messages", props = "Overlays", macros = "Macros", stage = "Stage", sync = "Sync", record = "Record"
+        case timers = "Timers", messages = "Messages", props = "Overlays", macros = "Macros", lowerThirds = "Lower Thirds", stage = "Stage", sync = "Sync", record = "Record"
         /// The tools Show mode leaves.
         @MainActor static var visible: [Tool] { allCases.filter { UIState.shared.shows($0.gate) } }
         var gate: ShowGate {
@@ -136,6 +136,7 @@ final class UIState {
             case .timers: .timers
             case .messages: .messages
             case .props: .overlays
+            case .lowerThirds: .overlays
             case .macros: .macros
             case .stage: .stage
             case .sync: .sync
@@ -147,6 +148,7 @@ final class UIState {
             case .timers: "timer"
             case .messages: "text.bubble"
             case .props: "square.on.square"
+            case .lowerThirds: "rectangle.bottomthird.inset.filled"
             case .macros: "square.grid.2x2"
             case .stage: "display"
             case .sync: "arrow.triangle.2.circlepath"
@@ -219,15 +221,15 @@ final class UIState {
             }
         }
     }
-    var mode: Mode = Mode.named(UserDefaults.standard.string(forKey: "uiMode") ?? "")
-        ?? (UserDefaults.standard.bool(forKey: "showMode") ? .operate : .program) {
+    var mode: Mode = Mode.named(PreviewRuntime.preferences.string(forKey: "uiMode") ?? "")
+        ?? (PreviewRuntime.preferences.bool(forKey: "showMode") ? .operate : .program) {
         didSet {
-            UserDefaults.standard.set(mode.rawValue, forKey: "uiMode")
-            UserDefaults.standard.set(mode == .operate, forKey: "showMode")
+            PreviewRuntime.preferences.set(mode.rawValue, forKey: "uiMode")
+            PreviewRuntime.preferences.set(mode == .operate, forKey: "showMode")
             if mode != .operate { customizingShow = false }
             // Programmer opens its drawer on the macros the first time, so dragging them onto slides is in reach.
-            if mode == .program && !UserDefaults.standard.bool(forKey: "programmerDockSeeded") {
-                UserDefaults.standard.set(true, forKey: "programmerDockSeeded")
+            if mode == .program && !PreviewRuntime.preferences.bool(forKey: "programmerDockSeeded") {
+                PreviewRuntime.preferences.set(true, forKey: "programmerDockSeeded")
                 bottom = .macros; browserOff = false
             }
             if mode == .program, !Bottom.visible.contains(bottom) { bottom = .macros }
@@ -263,8 +265,8 @@ final class UIState {
             }
         }
     }
-    var engineerPage: EngineerPage = EngineerPage(rawValue: UserDefaults.standard.string(forKey: "engineerPage") ?? "") ?? .videoOut {
-        didSet { UserDefaults.standard.set(engineerPage.rawValue, forKey: "engineerPage") }
+    var engineerPage: EngineerPage = EngineerPage(rawValue: PreviewRuntime.preferences.string(forKey: "engineerPage") ?? "") ?? .videoOut {
+        didSet { PreviewRuntime.preferences.set(engineerPage.rawValue, forKey: "engineerPage") }
     }
     /// The By the clock panel, opened from the clock strip.
     var clockPanel = false
@@ -285,16 +287,16 @@ final class UIState {
             }
         }
     }
-    var editTab: EditTab = EditTab(rawValue: UserDefaults.standard.string(forKey: "editTab") ?? "") ?? .slides {
-        didSet { UserDefaults.standard.set(editTab.rawValue, forKey: "editTab") }
+    var editTab: EditTab = EditTab(rawValue: PreviewRuntime.preferences.string(forKey: "editTab") ?? "") ?? .slides {
+        didSet { PreviewRuntime.preferences.set(editTab.rawValue, forKey: "editTab") }
     }
     /// The macro open in Edit mode's Macros tab.
-    var macroToEdit: UUID? = UserDefaults.standard.string(forKey: "macroToEdit").flatMap(UUID.init) {
-        didSet { UserDefaults.standard.set(macroToEdit?.uuidString ?? "", forKey: "macroToEdit") }
+    var macroToEdit: UUID? = PreviewRuntime.preferences.string(forKey: "macroToEdit").flatMap(UUID.init) {
+        didSet { PreviewRuntime.preferences.set(macroToEdit?.uuidString ?? "", forKey: "macroToEdit") }
     }
     /// The CueStack panel in the left column. Kept between launches.
-    var cueStackPanel: Bool = UserDefaults.standard.bool(forKey: "cueStackPanel") {
-        didSet { UserDefaults.standard.set(cueStackPanel, forKey: "cueStackPanel") }
+    var cueStackPanel: Bool = PreviewRuntime.preferences.bool(forKey: "cueStackPanel") {
+        didSet { PreviewRuntime.preferences.set(cueStackPanel, forKey: "cueStackPanel") }
     }
     /// A playlist item the slide area should scroll to, set when one is
     /// picked in the sidebar or the service timeline; cleared once done.
@@ -313,39 +315,39 @@ final class UIState {
     /// Bumped by Edit > Find in Library: the library's search box takes the cursor.
     var focusSearch = 0
     /// The slide size, set at the foot of the slides and kept between launches.
-    var thumbSize: Double = UserDefaults.standard.object(forKey: "thumbSize") as? Double ?? 220 {
-        didSet { UserDefaults.standard.set(thumbSize, forKey: "thumbSize") }
+    var thumbSize: Double = PreviewRuntime.preferences.object(forKey: "thumbSize") as? Double ?? 220 {
+        didSet { PreviewRuntime.preferences.set(thumbSize, forKey: "thumbSize") }
     }
     /// Presentations whose settings row is open above their slides (closed by default).
     var openSettings: Set<UUID> = []
     /// The bottom dock's height, kept between launches.
-    var dockHeight: Double = max(UIState.dockMin, UserDefaults.standard.object(forKey: "dockHeight") as? Double ?? UIState.dockDefault) {
-        didSet { UserDefaults.standard.set(dockHeight, forKey: "dockHeight") }
+    var dockHeight: Double = max(UIState.dockMin, PreviewRuntime.preferences.object(forKey: "dockHeight") as? Double ?? UIState.dockDefault) {
+        didSet { PreviewRuntime.preferences.set(dockHeight, forKey: "dockHeight") }
     }
     static let dockDefault = 270.0   // the media and audio browser wants room; the service has its own strip
     static let dockMin = 180.0
     /// The Program and Next monitors' height, kept between launches.
-    var monitorHeight: Double = UserDefaults.standard.object(forKey: "monitorHeight") as? Double ?? UIState.monitorDefault {
-        didSet { UserDefaults.standard.set(monitorHeight, forKey: "monitorHeight") }
+    var monitorHeight: Double = PreviewRuntime.preferences.object(forKey: "monitorHeight") as? Double ?? UIState.monitorDefault {
+        didSet { PreviewRuntime.preferences.set(monitorHeight, forKey: "monitorHeight") }
     }
     static let monitorDefault = 236.0
     /// The operator's own choice to hide the Program and Next monitors,
     /// kept between launches. Separate from Show mode's gate, which can also hide them.
-    var monitorsOff: Bool = UserDefaults.standard.object(forKey: "monitorsOff") as? Bool ?? true {   // off by default
-        didSet { UserDefaults.standard.set(monitorsOff, forKey: "monitorsOff") }
+    var monitorsOff: Bool = PreviewRuntime.preferences.object(forKey: "monitorsOff") as? Bool ?? true {   // off by default
+        didSet { PreviewRuntime.preferences.set(monitorsOff, forKey: "monitorsOff") }
     }
     var monitorsVisible: Bool { !monitorsOff && shows(.monitors) }
     /// The operator's choice to hide the service rail or the media and audio browser, kept between launches.
-    var serviceOff: Bool = UserDefaults.standard.object(forKey: "serviceOff") as? Bool ?? true {   // off by default
-        didSet { UserDefaults.standard.set(serviceOff, forKey: "serviceOff") }
+    var serviceOff: Bool = PreviewRuntime.preferences.object(forKey: "serviceOff") as? Bool ?? true {   // off by default
+        didSet { PreviewRuntime.preferences.set(serviceOff, forKey: "serviceOff") }
     }
-    var browserOff: Bool = UserDefaults.standard.object(forKey: "browserOff") as? Bool ?? true {   // off by default
-        didSet { UserDefaults.standard.set(browserOff, forKey: "browserOff") }
+    var browserOff: Bool = PreviewRuntime.preferences.object(forKey: "browserOff") as? Bool ?? true {   // off by default
+        didSet { PreviewRuntime.preferences.set(browserOff, forKey: "browserOff") }
     }
     var serviceVisible: Bool { !serviceOff }
     /// The playlists bin under the service header, open or closed, kept between launches.
-    var playlistBinOpen: Bool = UserDefaults.standard.bool(forKey: "playlistBinOpen") {
-        didSet { UserDefaults.standard.set(playlistBinOpen, forKey: "playlistBinOpen") }
+    var playlistBinOpen: Bool = PreviewRuntime.preferences.bool(forKey: "playlistBinOpen") {
+        didSet { PreviewRuntime.preferences.set(playlistBinOpen, forKey: "playlistBinOpen") }
     }
     var browserVisible: Bool { !browserOff && shows(.bottomDock) }
     /// The Media or Audio button: opens the browser on it, or closes the browser when it's already showing it.
@@ -354,16 +356,16 @@ final class UIState {
     }
     static let monitorMin = 110.0
     /// The inspector's screen previews, above its tools.
-    var outputsHeight: Double = UserDefaults.standard.object(forKey: "outputsHeight") as? Double ?? UIState.outputsDefault {
-        didSet { UserDefaults.standard.set(outputsHeight, forKey: "outputsHeight") }
+    var outputsHeight: Double = PreviewRuntime.preferences.object(forKey: "outputsHeight") as? Double ?? UIState.outputsDefault {
+        didSet { PreviewRuntime.preferences.set(outputsHeight, forKey: "outputsHeight") }
     }
     static let outputsDefault = 310.0   // the default layout
     static let outputsMin = 60.0
     /// Library sections the operator has folded away, by name.
-    var collapsed: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "libraryCollapsed") ?? []) {
-        didSet { UserDefaults.standard.set(Array(collapsed), forKey: "libraryCollapsed") }
+    var collapsed: Set<String> = Set(PreviewRuntime.preferences.stringArray(forKey: "libraryCollapsed") ?? []) {
+        didSet { PreviewRuntime.preferences.set(Array(collapsed), forKey: "libraryCollapsed") }
     }
-    var tool: Tool = Mode.named(UserDefaults.standard.string(forKey: "uiMode") ?? "") == .operate || UserDefaults.standard.bool(forKey: "showMode") ? .messages : .macros
+    var tool: Tool = Mode.named(PreviewRuntime.preferences.string(forKey: "uiMode") ?? "") == .operate || PreviewRuntime.preferences.bool(forKey: "showMode") ? .messages : .macros
     var bottom: Bottom = .media
     /// The service is its own strip. Programmer's drawer adds the macros (drag onto slides)
     /// and By the clock (everything timed) beside the media and audio.

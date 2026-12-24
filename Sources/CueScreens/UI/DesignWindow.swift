@@ -447,7 +447,13 @@ struct ThemeCanvas: View {
     @State private var start: Box?
 
     static func slide(_ kind: PresentationKind) -> Slide {
-        switch kind {
+        #if DEBUG
+        if PreviewRuntime.isActive, kind == .song,
+           let sample = Store.shared.presentation(PreviewLibrary.songID)?.groups.first?.slides.first {
+            return sample.flattened
+        }
+        #endif
+        return switch kind {
         case .song: .text("Amazing grace how sweet the sound\nThat saved a wretch like me")
         case .message: .text("Grace changes everything")
         case .announcement: .text("Family lunch after the second service\nEveryone is welcome")
@@ -732,3 +738,10 @@ struct StageDesigner: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Theme designer") {
+    ScreensPreview { ThemeEditor(theme: Store.shared.showBinding.themes[0]) }
+        .frame(width: 1080, height: 760)
+}
+#endif

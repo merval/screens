@@ -24,6 +24,37 @@ CUESCREENS_LIBRARY=/tmp/screens-test "$(swift build --show-bin-path)/CueScreens"
 
 In a test library, set every screen's output to None so no display or video device gets taken over.
 
+## Designing with Xcode Canvas
+
+Select the `CueScreens` scheme and `My Mac` in Xcode. Open one of these files, choose
+**Editor → Canvas**, and click **Resume** or **Restart**:
+
+| File | Preview |
+| --- | --- |
+| `UI/Workspace.swift` | Complete window, with Canvas controls to switch Show/Edit |
+| `UI/SlideGrid.swift` | A song's slide grid |
+| `UI/Editor.swift` | Slide editor |
+| `UI/ThemePicker.swift` | Theme chooser and formatting options |
+| `UI/DesignWindow.swift` | Theme designer |
+| `UI/StageLayoutEditor.swift` | Stage layout editor |
+| `Render/SlideRender.swift` | Audience slide |
+| `UI/Kit.swift` | Common controls |
+
+Paths are relative to `Sources/CueScreens`. The `#Preview` blocks are at the bottom of each file.
+Canvas automatically uses made-up content and an in-memory library; no scheme environment variables are needed.
+Edits in focused component previews last until the preview process restarts. The complete-window preview is
+visual-only; use its Show/Edit buttons to inspect those layouts. Live cues, outputs, migrations and startup
+services are disabled in Canvas. Preview UI preferences use a separate defaults suite.
+
+Wrap additional previews in `ScreensPreview { ... }` so sample state is ready before the view is constructed.
+The isolated preview smoke test also captures component images:
+
+```sh
+mkdir -p /tmp/screens-preview-test
+XCODE_RUNNING_FOR_PREVIEWS=1 CUESCREENS_PREVIEWTEST=/tmp/screens-preview-test/report.json \
+  "$(swift build --show-bin-path)/CueScreens"
+```
+
 ## Tests
 
 The app's self-tests live in `Sources/CueScreens/SelfTests`. They are compiled into debug builds only and each one
