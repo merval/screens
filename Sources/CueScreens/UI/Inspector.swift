@@ -61,6 +61,7 @@ struct Inspector: View {
                     case .messages: MessagesTool()
                     case .props: PropsTool()
                     case .macros: MacrosTool()
+                    case .lowerThirds: LowerThirdsTool()
                     case .stage: StageTool()
                     case .sync: SyncTool()
                     case .record: BroadcastTool()

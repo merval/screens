@@ -1059,3 +1059,10 @@ struct AdvanceMenu: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Slide editor") {
+    ScreensPreview { EditorView(presentationID: PreviewLibrary.songID) }
+        .frame(width: 1280, height: 820)
+}
+#endif

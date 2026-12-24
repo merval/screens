@@ -11,6 +11,83 @@ import Network
 /// check as true or false plus "failed" (the names of the false ones), then quits.
 @MainActor
 enum BugfixSelfTest {
+    private static func bibleImport(_ check: (String, Bool) -> Void) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sample = #"{"translation":"Example","abbreviation":"EX","books":[{"name":"Génesis","chapters":[["First","Second"]]}]}"#
+        for bad in [sample.replacingOccurrences(of: "First", with: "  "),
+                    sample.replacingOccurrences(of: #""books""#, with: #""unknown":1,"books""#),
+                    sample.replacingOccurrences(of: #""Second""#, with: "123")] {
+            _ = try? BibleImport.install(Data(bad.utf8), in: root)
+        }
+        check("bible.invalidLeavesNoFiles", !FileManager.default.fileExists(atPath: root.path))
+        do {
+            let numbered = try BibleDownload.numberedText([(1, "First"), (3, "Third")])
+            check("bible.downloadNumbering", numbered == ["First", nil, "Third"] &&
+                  (try? BibleDownload.numberedText([(1, "First"), (1, "Duplicate")])) == nil)
+            let gap = sample.replacingOccurrences(of: "EX", with: "GAP")
+                .replacingOccurrences(of: #""First","Second""#, with: #""First",null,"Third""#)
+            let gapRoot = root.appendingPathComponent("gap")
+            _ = try BibleImport.install(Data(gap.utf8), in: gapRoot)
+            let reloaded = try BibleImport.installed(in: gapRoot)[0]
+            let range = try reloaded.passages("Génesis 1:1-3")[0]
+            check("bible.omittedVerse", (try? reloaded.passages("Génesis 1:2")) == nil &&
+                  range.verses.map(\.verse) == [1, 3] && range.verses.last?.text == "Third" &&
+                  reloaded.slides(for: range, verseNumbers: true).first?.text.contains("3") == true)
+            let data = Data(sample.utf8)
+            let imported = try BibleImport.install(data, in: root)
+            let passages = try imported.passages("Génesis 1:1-2")
+            check("bible.importedReference", passages.first?.reference == "Génesis 1" &&
+                  imported.presentation(passages).name == "Génesis 1 (EX)")
+            let store = Store.shared
+            let live = Live.shared
+            let playlist = store.currentPlaylist?.items.count
+            let selection = UIState.shared.presentationID
+            var layout = ScriptureTemplate.presets[1]
+            layout.name = "Custom reading"
+            layout.citation.size = 48
+            var config = ShowConfig()
+            config.scriptureTemplates = [layout]
+            let encoder = JSONEncoder()
+            let decoder = JSONDecoder()
+            let restored = try decoder.decode(ShowConfig.self, from: encoder.encode(config))
+            check("bible.templatePersistence", restored.scriptureTemplates == [layout])
+            let quick = imported.presentation(passages + passages, template: layout)
+            let copy = try decoder.decode(Presentation.self, from: encoder.encode(quick))
+            let elements = copy.ordered().first?.slide.elements ?? []
+            check("bible.templateLayout", elements.count == 2 && elements.first?.box == layout.theme.textBox &&
+                  elements.last?.box == layout.citationBox && elements.last?.style?.size == 48 &&
+                  elements.last?.text == "Génesis 1 EX" && store.theme(for: copy) == layout.theme)
+            live.showScripture(quick, index: 1)
+            check("bible.quickLive", live.slide?.presentationID == quick.id && live.slide?.index == 1 &&
+                  live.currentSlide != nil && !store.presentations.contains { $0.id == quick.id } &&
+                  store.currentPlaylist?.items.count == playlist && UIState.shared.presentationID == selection)
+            let design = LowerThird.starters[0]
+            let previousDesigns = store.show.lowerThirds
+            store.editShow { $0.lowerThirds.append(design) }
+            let cue = LowerThirdCue(name: "Guest", assignment: SlideLowerThird(
+                designID: design.id, screenID: Defaults.streamID, words: "Guest"))
+            var show = ShowConfig()
+            show.lowerThirdCues = [cue]
+            let decoded = try decoder.decode(ShowConfig.self, from: encoder.encode(show))
+            check("lowerThird.savedCue", decoded.lowerThirdCues == [cue])
+            live.fireLowerThird(cue)
+            check("lowerThird.independent", live.lowerThirds[Defaults.streamID]?.slideID == cue.id &&
+                  live.slide?.index == 1 && live.lowerThirds.count == 1)
+            live.perform(.previous, source: "test")
+            check("lowerThird.survivesAdvance", live.lowerThirds[Defaults.streamID]?.slideID == cue.id)
+            live.clearLowerThird(on: Defaults.streamID)
+            check("lowerThird.clearKeepsSlide", live.slide?.presentationID == quick.id && live.lowerThirds.isEmpty)
+            store.editShow { $0.lowerThirds = previousDesigns }
+            check("bible.quickPrevious", live.slide?.index == 0)
+            live.perform(.clear(.slide), source: "test")
+            check("bible.quickClear", live.slide == nil && store.presentation(quick.id) == nil)
+            let duplicate = try? BibleImport.install(data, in: root)
+            let saved = try BibleImport.installed(in: root)
+            check("bible.reload", duplicate == nil && saved.count == 1 && saved.first?.books.first?.chapters == [["First", "Second"]])
+        } catch { check("bible.install", false) }
+    }
+
     static func runIfAsked() {
         guard let arg = ProcessInfo.processInfo.environment["CUESCREENS_BUGFIXTEST"] else { return }
         let out = arg == "1" ? Store.shared.root.appendingPathComponent("bugfix-report.json").path : arg
@@ -24,6 +101,7 @@ enum BugfixSelfTest {
             httpQuery(check)
             clearMediaKeepsAudio(check)
             lenientDecoding(check)
+            bibleImport(check)
             replaceByName(check)
             storeFailures(check)
             await usageTest1018(check)

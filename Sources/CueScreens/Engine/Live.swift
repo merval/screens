@@ -32,6 +32,7 @@ final class Live {
 
     struct LowerThirdRun: Equatable {
         var slideID: UUID
+        var standalone: Bool = false
         var assignment: SlideLowerThird
         var design: LowerThird
         var start: Date
@@ -183,6 +184,8 @@ final class Live {
     }
 
     func perform(_ action: Action, source: String = "operator") {
+        // Canvas can edit sample content, but its controls never run show cues or media.
+        guard !PreviewRuntime.isActive else { return }
         log("\(source): \(action.title)")
         // Changes that don't come from a slide use the show's transitions.
         mediaTransitionNow = store.show.mediaTransition
@@ -343,6 +346,12 @@ final class Live {
 
     // MARK: Slides
 
+    func showScripture(_ passage: Presentation, index: Int) {
+        guard passage.kind == .scripture, passage.ordered().indices.contains(index) else { return }
+        store.setLiveScripture(passage)
+        perform(.triggerSlide(presentation: passage.id, index: index))
+    }
+
     func trigger(_ cue: Cue) {
         guard let p = store.presentation(cue.presentationID) else { return }
         let o = p.ordered()
@@ -372,13 +381,17 @@ final class Live {
             // watching the live one (Next into the next service item, a remote,
             // a Stream Deck), but never while editing or looking at another.
             let ui = UIState.shared
-            if !ui.editing, ui.presentationID != cue.presentationID,
+            if cue.presentationID != store.liveScripture?.id, !ui.editing, ui.presentationID != cue.presentationID,
                ui.presentationID == nil || ui.presentationID == slide?.presentationID {
                 ui.presentationID = cue.presentationID
                 if let pl = cue.playlistID { ui.playlistID = pl; ui.itemIndex = cue.itemIndex }
             }
-            clearLowerThirds()
+            // Independent graphics stay up through ordinary slide changes.
+            for (screen, run) in lowerThirds where !run.standalone { clearLowerThird(on: screen) }
             slide = cue
+            if store.liveScripture != nil, store.liveScripture?.id != cue.presentationID {
+                store.setLiveScripture(nil)
+            }
             if let assignment = ps.slide.lowerThird, assignment.manualOnly != true {
                 takeLowerThird(assignment, slideID: ps.slide.id)
             }
@@ -493,10 +506,18 @@ final class Live {
         return store.show.lowerThirds.first { $0.id == assignment.designID }
     }
 
-    func takeLowerThird(_ assignment: SlideLowerThird, slideID: UUID) {
+    func fireLowerThird(_ cue: LowerThirdCue) {
+        guard canTakeLowerThird(cue.assignment) else { return }
+        for (screen, run) in lowerThirds where run.standalone && run.slideID == cue.id && screen != cue.assignment.screenID {
+            clearLowerThird(on: screen)
+        }
+        takeLowerThird(cue.assignment, slideID: cue.id, standalone: true)
+    }
+
+    func takeLowerThird(_ assignment: SlideLowerThird, slideID: UUID, standalone: Bool = false) {
         guard let screenID = assignment.screenID, let design = lowerThirdDesign(for: assignment) else { return }
         clearLowerThird(on: screenID)
-        let run = LowerThirdRun(slideID: slideID, assignment: assignment, design: design, start: Date())
+        let run = LowerThirdRun(slideID: slideID, standalone: standalone, assignment: assignment, design: design, start: Date())
         lowerThirds[screenID] = run
         guard let seconds = assignment.autoClear, seconds.isFinite, seconds > 0 else { return }
         let timer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
@@ -519,6 +540,7 @@ final class Live {
     private func clearSlide() {
         clearLowerThirds()
         slide = nil
+        store.setLiveScripture(nil)
         slideAdvance?.invalidate()
     }
     private func clearAnnouncement() { announcement = nil; announcementMedia = nil; announceAdvance?.invalidate() }

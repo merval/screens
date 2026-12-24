@@ -769,3 +769,16 @@ final class Thumbnails {
         return out
     }
 }
+
+#if DEBUG
+#Preview("Audience slide") {
+    ScreensPreview {
+        CanvasFit(transparent: true) {
+            SlideCanvas(slide: Store.shared.presentation(PreviewLibrary.songID)!.groups[0].slides[0],
+                        theme: Store.shared.theme(for: Store.shared.presentation(PreviewLibrary.songID)!))
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+    }
+    .frame(width: 960, height: 540)
+}
+#endif

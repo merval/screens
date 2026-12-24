@@ -39,6 +39,7 @@ if [[ ! -f Connector/CueScreens.mcpb || Connector/manifest.json -nt Connector/Cu
 fi
 cp Connector/CueScreens.mcpb "$APP/Contents/Resources/"
 # Public domain Bibles (the KJV), read by the Bible tool.
+cp Resources/Bible.schema.json "$APP/Contents/Resources/"
 cp -R Resources/Bibles "$APP/Contents/Resources/"
 # The license and notices go with every copy (Apache 2.0, section 4); Settings, About opens them.
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"

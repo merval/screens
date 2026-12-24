@@ -1,6 +1,13 @@
 ## Unreleased
 
 ### Added
+- Trigger one-off and saved lower thirds independently of service slides, with screen-specific clearing and timed exits.
+- Drop pictures on the workspace to add media, on a canvas to place artwork, on the service strip to append media, or on a lower-third design preview to set its logo.
+- Open Bible from the toolbar and show a passage directly without saving or changing the service order.
+- Browse and download public-domain Bible translations for offline use with the FreeUseBibleAPI Swift SDK.
+- Import Bible JSON from the Bible picker, validate it before saving, and use the chosen translation for scripture slides.
+- Validate bundled Bible translations against a JSON Schema in CI.
+- Add Xcode Canvas previews for the workspace, song grid, slide editor, themes, stage layout, slide output and controls, with isolated sample state and no live outputs.
 - Add visible theme choosers with lyric previews, create/edit shortcuts, a default song theme control, and explicit choices to keep custom formatting or apply the theme to all lyrics.
 - Assign an animated speaker lower third to a slide and an output screen, with manual Take and Clear and optional auto-clear.
 ### Fixed

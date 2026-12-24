@@ -299,6 +299,12 @@ enum ShapeKind: String, Codable, CaseIterable {
     var icon: String { switch self { case .rectangle: "rectangle"; case .ellipse: "circle"; case .line: "line.diagonal"; case .triangle: "triangle" } }
 }
 
+struct LowerThirdCue: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var assignment: SlideLowerThird
+}
+
 struct SlideLowerThird: Codable, Hashable {
     var designID: UUID? = nil
     var screenID: UUID? = nil
@@ -449,6 +455,8 @@ struct Presentation: Codable, Hashable, Identifiable {
     var groups: [SlideGroup] = []
     var arrangements: [Arrangement] = []
     var arrangementID: UUID? = nil
+    // A scripture cue keeps the layout the operator previewed, even after template edits.
+    var scriptureTheme: Theme?
     var themeID: UUID? = nil             // an override; nil follows its type's theme
     var build: ElementBuild? = nil       // the build for every slide; nil or.theme follows the theme
     var ccli = CCLIInfo()
@@ -498,6 +506,7 @@ struct Presentation: Codable, Hashable, Identifiable {
         arrangements = c.decodeLossy([Arrangement].self, forKey: .arrangements) ?? []
         arrangementID = try? c.decode(UUID.self, forKey: .arrangementID)
         build = try? c.decode(ElementBuild.self, forKey: .build)
+        scriptureTheme = try? c.decode(Theme.self, forKey: .scriptureTheme)
         themeID = try? c.decode(UUID.self, forKey: .themeID)
         ccli = (try? c.decode(CCLIInfo.self, forKey: .ccli)) ?? CCLIInfo()
         loops = (try? c.decode(Bool.self, forKey: .loops)) ?? false
@@ -1197,6 +1206,7 @@ struct AudioPlaylist: Codable, Hashable, Identifiable {
 }
 
 struct ShowConfig: Codable {
+    var scriptureTemplates: [ScriptureTemplate] = []
     var themes: [Theme] = []
     var playlists: [Playlist] = []
     var screens: [ScreenConfig] = []
@@ -1221,6 +1231,7 @@ struct ShowConfig: Codable {
     var directorLinks: [String: UUID] = [:]  // a Director song id to the presentation the operator gave it (ServiceSync)
     var typeThemes: [String: UUID]? = nil    // each presentation type's theme, by `PresentationKind` raw value; nil until seeded
     var showProfile = ShowProfile()          // what Show mode leaves open, locks or hides
+    var lowerThirdCues: [LowerThirdCue] = []
     var lowerThirds: [LowerThird] = []       // lower third designs, for a look's stream or side screens
     var mediaCollections: [ItemCollection] = []  // named groups of media bin items
     var mediaFolders: [MediaFolder] = []          // folders on this Mac the media and audio browser shows in place
@@ -1232,6 +1243,7 @@ struct ShowConfig: Codable {
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        scriptureTemplates = c.decodeLossy([ScriptureTemplate].self, forKey: .scriptureTemplates) ?? []
         themes = c.decodeLossy([Theme].self, forKey: .themes) ?? []
         playlists = c.decodeLossy([Playlist].self, forKey: .playlists) ?? []
         screens = c.decodeLossy([ScreenConfig].self, forKey: .screens) ?? []
@@ -1253,6 +1265,7 @@ struct ShowConfig: Codable {
         macroCollections = c.decodeLossy([ItemCollection].self, forKey: .macroCollections) ?? []
         propCollections = c.decodeLossy([ItemCollection].self, forKey: .propCollections) ?? []
         canvases = c.decodeLossy([MediaCanvas].self, forKey: .canvases) ?? []
+        lowerThirdCues = c.decodeLossy([LowerThirdCue].self, forKey: .lowerThirdCues) ?? []
         lowerThirds = c.decodeLossy([LowerThird].self, forKey: .lowerThirds) ?? []
         mediaCollections = c.decodeLossy([ItemCollection].self, forKey: .mediaCollections) ?? []
         mediaFolders = c.decodeLossy([MediaFolder].self, forKey: .mediaFolders) ?? []

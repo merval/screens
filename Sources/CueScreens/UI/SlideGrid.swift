@@ -771,3 +771,12 @@ private struct SlideClick: ViewModifier {
         }
     }
 }
+
+#if DEBUG
+#Preview("Song slides") {
+    ScreensPreview {
+        ScrollView { SlideGrid(presentationID: PreviewLibrary.songID) }
+    }
+    .frame(width: 1040, height: 760)
+}
+#endif

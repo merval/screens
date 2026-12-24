@@ -16,6 +16,7 @@ final class Store {
     var show = ShowConfig()
 
     let root: URL
+    let isPreview: Bool
     private var presentationsDir: URL { root.appendingPathComponent("Presentations") }
     private var showFile: URL { root.appendingPathComponent("show.json") }
     var mediaDir: URL { root.appendingPathComponent("Media") }
@@ -26,7 +27,19 @@ final class Store {
     @ObservationIgnored private var showDirty = false
     @ObservationIgnored private var saveTimer: Timer?
 
-    init(root: URL? = nil) {
+    init(root: URL? = nil, preview: Bool = false) {
+        #if DEBUG
+        if preview || PreviewRuntime.isActive {
+            self.root = PreviewRuntime.libraryURL
+            isPreview = true
+            let sample = PreviewLibrary.make()
+            show = sample.show
+            presentations = sample.presentations
+            lastShow = show
+            return
+        }
+        #endif
+        isPreview = false
         if let root {
             self.root = root
         } else {
@@ -68,6 +81,7 @@ final class Store {
     }
 
     func load() {
+        guard !isPreview else { return }
         let fm = FileManager.default
         try? fm.createDirectory(at: presentationsDir, withIntermediateDirectories: true)
         try? fm.createDirectory(at: mediaDir, withIntermediateDirectories: true)
@@ -163,8 +177,16 @@ final class Store {
 
     // MARK: Lookups
 
+    // Live scripture needs normal cue resolution on every output, without a library entry.
+    private(set) var liveScripture: Presentation?
+
+    func setLiveScripture(_ passage: Presentation?) {
+        liveScripture = passage
+    }
+
     func presentation(_ id: UUID?) -> Presentation? {
         guard let id else { return nil }
+        if let liveScripture, liveScripture.id == id { return liveScripture }
         return presentations.first { $0.id == id }
     }
     func theme(_ id: UUID?) -> Theme? {
@@ -177,7 +199,7 @@ final class Store {
     /// The theme a presentation is drawn with: its own override, else its type's, else the first.
     func theme(for p: Presentation) -> Theme { withBuild(baseTheme(for: p), of: p) }
     /// The theme as chosen, before the presentation's own build is put on it.
-    func baseTheme(for p: Presentation) -> Theme { theme(p.themeID) ?? typeTheme(p.kind) ?? defaultTheme }
+    func baseTheme(for p: Presentation) -> Theme { theme(p.themeID) ?? p.scriptureTheme ?? typeTheme(p.kind) ?? defaultTheme }
     /// A theme with the presentation's build for every slide in place of the theme's.
     func withBuild(_ t: Theme, of p: Presentation) -> Theme {
         var t = t
@@ -566,7 +588,7 @@ final class Store {
     func redo() { if undoManager.canRedo { undoManager.redo() } else { NSSound.beep() } }
 
     private func scheduleSave() {
-        guard !Store.readOnly else { return }
+        guard !isPreview, !Store.readOnly else { return }
         saveTimer?.invalidate()
         saveTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
             self?.saveNow()
@@ -594,6 +616,7 @@ final class Store {
     }
 
     func saveNow() {
+        guard !isPreview else { return }
         guard !Store.readOnly else { dirty.removeAll(); showDirty = false; return }
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
