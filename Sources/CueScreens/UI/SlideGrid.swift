@@ -335,6 +335,17 @@ struct SlideGrid: View {
             }
             // No New slide tile in the grid; Edit mode has a + beside Edit in the header instead.
         }
+        .acceptsPictures("Create slide from image", requires: .editSlides) { refs, _ in
+                    let slides = refs.map { Slide(elements: [PlacedMedia.element(for: $0)]) }
+                    let ids = SlideClipboard.insert(
+                        slides,
+                        into: p.id,
+                        after: ui.selectedSlideID
+                    )
+                    if let id = ids.last {
+                        ui.selectedSlideID = id
+                    }
+                }
     }
 
     /// Unique across a playlist, where a song can appear twice.

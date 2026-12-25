@@ -1,6 +1,10 @@
 ## Unreleased
 
 ### Added
+- Optionally attach pad audio by song key when importing Planning Center plans, matching filenames in the media library and reporting missing or ambiguous matches.
+- Import attached SongSelect text and ChordPro exports from Planning Center when local songs and arrangement lyrics are unavailable, preserving credits and reporting attachment failures.
+- Organize Import by source with file drops, Planning Center browsing, song search, and grouped results.
+- Browse and import upcoming Planning Center plans directly from the Service sidebar, with connection setup and import results.
 - Trigger one-off and saved lower thirds independently of service slides, with screen-specific clearing and timed exits.
 - Drop pictures on the workspace to add media, on a canvas to place artwork, on the service strip to append media, or on a lower-third design preview to set its logo.
 - Open Bible from the toolbar and show a passage directly without saving or changing the service order.

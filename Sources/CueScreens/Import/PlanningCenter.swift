@@ -2,7 +2,7 @@ import Foundation
 
 /// Planning Center Services: the church's plan becomes the
 /// playlist. Headers stay headers, songs match the library (or are built from
-/// Planning Center's lyrics and chord chart when the library lacks them), the
+/// Planning Center's lyrics, attached SongSelect exports, and chord chart when the library lacks them), the
 /// plan's key becomes the song's playing key, and the arrangement's sequence
 /// becomes its arrangement.
 ///
@@ -45,6 +45,10 @@ enum PlanningCenter {
     // MARK: HTTP
 
     static func get(_ path: String) async throws -> [String: Any] {
+        try await request(path, method: "GET")
+    }
+
+    static func request(_ path: String, method: String) async throws -> [String: Any] {
         // Debug tests pass a token for the stand-in server instead of touching the keychain.
         let testToken = Self.testToken
         guard let id = testToken?.first ?? Keychain.get(appIDKey), let secret = (testToken?.count == 2 ? testToken?.last : nil) ?? Keychain.get(secretKey),
@@ -52,11 +56,16 @@ enum PlanningCenter {
             throw Problem(message: "Planning Center isn't connected. Add a Personal Access Token in Settings, General, Planning Center.")
         }
         guard let url = URL(string: path.hasPrefix("http") ? path : base + path) else { throw Problem(message: "Bad address \(path).") }
+        guard let origin = URL(string: base), url.scheme == origin.scheme, url.host == origin.host, url.port == origin.port,
+              url.user == nil, url.password == nil else { throw Problem(message: "Unrecognized Planning Center API address.") }
         var req = URLRequest(url: url)
+        req.httpMethod = method
         req.timeoutInterval = 15
         req.setValue("Basic " + Data("\(id):\(secret)".utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
         req.setValue(AppIdentity.name, forHTTPHeaderField: "User-Agent")
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        let session = URLSession(configuration: .ephemeral, delegate: PlanningCenterRedirects(origin: url), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let (data, resp) = try await session.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if code == 401 { throw Problem(message: "Planning Center didn't accept the token. Check the application ID and secret.") }
         if code == 403 { throw Problem(message: "This Planning Center token can't see Services. Give it access to Services.") }
@@ -109,7 +118,7 @@ enum PlanningCenter {
     /// The plan (by id, or the next one) as a playlist. A playlist already
     /// made from this plan is replaced, so pulling again after the worship
     /// leader edits the plan keeps one copy.
-    static func importPlan(serviceType: String?, plan planID: String?) async throws -> Result {
+    static func importPlan(serviceType: String?, plan planID: String?, attachPads: Bool = false) async throws -> Result {
         let type = try await PlanningCenter.serviceType(serviceType)
         let plans = try await PlanningCenter.plans(type.id)
         guard let plan = planID.flatMap({ p in plans.first { $0.id == p } }) ?? plans.first else {
@@ -136,14 +145,38 @@ enum PlanningCenter {
                 let arr = relID(item, "arrangement").flatMap { included["Arrangement/\($0)"] } ?? [:]
                 let key = relID(item, "key").flatMap { included["Key/\($0)"] } ?? [:]
                 let name = (song["title"] as? String) ?? title
-                let (p, how) = songPresentation(name: name, song: song, arrangement: arr,
-                                                key: (key["name"] as? String) ?? (key["starting_key"] as? String) ?? (a["key_name"] as? String))
-                if let p {
+                var attachment: Presentation?
+                var attachmentNotes: [String] = []
+                let hasLocal = store.presentations.contains { ChordCharts.loose($0.name) == ChordCharts.loose(name) }
+                if !hasLocal && (arr["lyrics"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    var paths = [String]()
+                    let itemPath = "/services/v2/service_types/\(type.id)/plans/\(plan.id)/items/\(item["id"] as? String ?? "")"
+                    paths.append(itemPath + "/attachments")
+                    if let songID = relID(item, "song") {
+                        let songPath = "/services/v2/songs/\(songID)"
+                        if let arrID = relID(item, "arrangement") {
+                            let arrPath = songPath + "/arrangements/\(arrID)"
+                            if let keyID = relID(item, "key") { paths.append(arrPath + "/keys/\(keyID)/attachments") }
+                            paths.append(arrPath + "/attachments")
+                        }
+                        paths.append(songPath + "/attachments")
+                    }
+                    let result = await attachedSong(paths: paths, api: request, download: downloadAttachment)
+                    attachment = result.presentation
+                    attachmentNotes = result.notes
+                }
+                let importedKey = (key["name"] as? String) ?? (key["starting_key"] as? String) ?? (a["key_name"] as? String)
+                let (p, how) = songPresentation(name: name, song: song, arrangement: arr, attachment: attachment, key: importedKey)
+                if var p {
+                    if attachPads {
+                        attachmentNotes.append(attachPad(to: &p, key: importedKey, media: store.show.media))
+                        store.update(p)
+                    }
                     var it = PlaylistItem(kind: .presentation(p.id))
                     it.arrangementID = p.arrangementID
                     pl.items.append(it)
                 }
-                lines.append("\(name): \(how)")
+                lines.append("\(name): " + ([how] + attachmentNotes).joined(separator: "; "))
             default:
                 // Announcements, the message, the offering: the library's copy when there is one.
                 let want = ChordCharts.loose(title)
@@ -164,7 +197,7 @@ enum PlanningCenter {
 
     /// The library's copy of a song, or one built from Planning Center's
     /// lyrics. Either way the plan's key and the arrangement's order apply.
-    private static func songPresentation(name: String, song: [String: Any], arrangement: [String: Any], key: String?) -> (Presentation?, String) {
+    static func songPresentation(name: String, song: [String: Any], arrangement: [String: Any], attachment: Presentation? = nil, key: String?) -> (Presentation?, String) {
         let store = Store.shared
         let want = ChordCharts.loose(name)
         var notes: [String] = []
@@ -179,8 +212,14 @@ enum PlanningCenter {
             if let author = song["author"] as? String { p.ccli.author = author }
             if let n = song["ccli_number"] { p.ccli.songNumber = "\(n)" }
             notes.append("built from Planning Center's lyrics")
+        } else if let attachment {
+            p = attachment
+            p.name = name
+            if p.ccli.author.isEmpty { p.ccli.author = song["author"] as? String ?? "" }
+            if p.ccli.songNumber.isEmpty, let number = song["ccli_number"] { p.ccli.songNumber = "\(number)" }
+            notes.append("built from attached SongSelect file")
         } else {
-            return (nil, "not in the library, and Planning Center has no lyrics for it")
+            return (nil, "not in the library, and Planning Center has no usable lyrics or SongSelect attachment for it")
         }
         // Chords: Planning Center's chart, when the song has none yet.
         if !p.groups.contains(where: { $0.slides.contains { $0.chords != nil } }),
@@ -224,13 +263,14 @@ enum PlanningCenterTools {
         "description": """
             Planning Center Services. status says whether it's connected; service_types lists them; plans lists a \
             service type's upcoming plans; import makes the plan (the next one unless plan is given) into a playlist: \
-            headers, songs matched to the library or built from Planning Center's lyrics and chord charts, each song's \
+            headers, songs matched to the library or built from Planning Center's lyrics, attached SongSelect text exports, and chord charts, each song's \
             key and arrangement. Importing the same plan again replaces its playlist.
             """,
         "input_schema": ["type": "object", "properties": [
             "action": ["type": "string", "enum": ["status", "service_types", "plans", "import"]],
             "service_type": ["type": "string", "description": "Name or id; the first one if omitted"],
             "plan": ["type": "string", "description": "Plan id from plans; the next plan if omitted"],
+            "attach_pads": ["type": "boolean", "description": "Attach a matching pad audio file from the media library by the plan's song key; default false"],
         ], "required": ["action"]],
     ]]
 
@@ -244,7 +284,7 @@ enum PlanningCenterTools {
             let plans = try await PlanningCenter.plans(type.id)
             return Outcome(text: "\(type.name):\n" + plans.map { "\($0.dates) \($0.title.isEmpty ? "" : "· \($0.title) ")(id \($0.id))" }.joined(separator: "\n"))
         case "import":
-            let r = try await PlanningCenter.importPlan(serviceType: input["service_type"] as? String, plan: input["plan"] as? String)
+            let r = try await PlanningCenter.importPlan(serviceType: input["service_type"] as? String, plan: input["plan"] as? String, attachPads: input["attach_pads"] as? Bool ?? false)
             return Outcome(text: "Made the playlist \(r.playlist).\n" + r.lines.joined(separator: "\n"), summary: "Planning Center: \(r.playlist)")
         default:
             return Outcome(text: PlanningCenter.signedIn ? "Planning Center is connected." : "Planning Center isn't connected. The church adds a Personal Access Token in Settings, General, Planning Center.")
