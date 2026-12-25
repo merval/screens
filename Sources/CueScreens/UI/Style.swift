@@ -388,6 +388,36 @@ extension Store {
                 set: { if self.presentation(id) != nil { self.update($0) } })
     }
 
+    /// The inline row edits the same order the playlist item's slides display.
+    func arrangementBinding(_ id: UUID, playlistID: UUID?, item: Int?) -> Binding<Presentation> {
+        let itemID = playlist(playlistID)?.items[safe: item ?? -1]?.id
+        func selectedItem() -> PlaylistItem? {
+            playlist(playlistID)?.items.first { $0.id == itemID }
+        }
+        func shown() -> Presentation {
+            var p = presentation(id) ?? Presentation(id: id, name: "")
+            if let a = selectedItem()?.arrangementID, p.arrangements.contains(where: { $0.id == a }) {
+                p.arrangementID = a
+            }
+            return p
+        }
+        return Binding(get: { shown() }, set: { edited in
+            guard let original = self.presentation(id) else { return }
+            let selectionChanged = edited.arrangementID != shown().arrangementID
+            var saved = edited
+            // Editing a playlist-specific order must not change the song's default choice.
+            if !selectionChanged { saved.arrangementID = original.arrangementID }
+            if selectionChanged, let itemID, let playlistID {
+                self.editShow { show in
+                    guard let pi = show.playlists.firstIndex(where: { $0.id == playlistID }),
+                          let ii = show.playlists[pi].items.firstIndex(where: { $0.id == itemID }) else { return }
+                    show.playlists[pi].items[ii].arrangementID = edited.arrangementID
+                }
+            }
+            self.update(saved)
+        })
+    }
+
     var showBinding: Binding<ShowConfig> {
         Binding(get: { self.show }, set: { self.show = $0; self.showChanged() })
     }

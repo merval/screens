@@ -107,6 +107,7 @@ enum BugfixSelfTest {
             storeFailures(check)
             await usageTest1018(check)
             slideMoves(check)
+            await inlineArrangements(check)
             namedFiles(check)
             backupsAndMedia(check)
             libraryLocation(check)
@@ -129,6 +130,72 @@ enum BugfixSelfTest {
             }
             NSApp.terminate(nil)
         }
+    }
+
+    private static func inlineArrangements(_ check: (String, Bool) -> Void) async {
+        let verse = SlideGroup(name: "Verse", color: .white, slides: [.text("Example verse")])
+        let chorus = SlideGroup(name: "Chorus", color: .white, slides: [.text("Example chorus")])
+        var p = Presentation(name: "Arrangement regression", kind: .song, groups: [verse, chorus])
+        let source = p.groups
+        let drag = SectionDrag(groupID: verse.id, from: nil)
+        let transferred: SectionDrag? = await withCheckedContinuation { continuation in
+            drag.provider().loadDataRepresentation(forTypeIdentifier: "com.churchfront.cuescreens.section") { data, _ in
+                continuation.resume(returning: data.flatMap { try? JSONDecoder().decode(SectionDrag.self, from: $0) })
+            }
+        }
+        check("arrangement.paletteDragPayload", transferred?.groupID == verse.id && transferred?.from == nil)
+        var empty = p
+        empty.makeArrangement([])
+        let emptyID = empty.arrangementID
+        check("arrangement.emptyPaletteInsert", empty.insertArrangementSection(verse.id, at: 0) &&
+              empty.arrangements.last?.groupIDs == [verse.id] && empty.arrangementID == emptyID)
+        _ = empty.insertArrangementSection(chorus.id, at: 1)
+        _ = empty.insertArrangementSection(verse.id, at: 2)
+        check("arrangement.paletteCanRepeat", empty.arrangements.last?.groupIDs == [verse.id, chorus.id, verse.id] &&
+              empty.groups == source && empty.arrangements.count == 1)
+        check("arrangement.appendFromWritten", p.insertArrangementSection(verse.id, at: 2) &&
+              p.arrangements.first?.groupIDs == [verse.id, chorus.id, verse.id] && p.groups == source)
+        let aid = p.arrangementID
+        check("arrangement.moveRepeatedOccurrence", p.insertArrangementSection(verse.id, from: 2, at: 1) &&
+              p.arrangements.first?.groupIDs == [verse.id, verse.id, chorus.id] && p.arrangementID == aid)
+        check("arrangement.moveToEnd", p.insertArrangementSection(verse.id, from: 0, at: 3) &&
+              p.arrangements.first?.groupIDs == [verse.id, chorus.id, verse.id])
+        let unchanged = p
+        check("arrangement.rejectStaleDrop", !p.insertArrangementSection(chorus.id, from: 0, at: 2) && p == unchanged)
+        check("arrangement.rejectForeignSection", !p.insertArrangementSection(UUID(), at: 0) && p == unchanged)
+        p.removeArrangementSection(at: 2)
+        check("arrangement.removeOnlyOccurrence", p.arrangements.first?.groupIDs == [verse.id, chorus.id] && p.groups == source)
+        p.arrangementID = nil
+        p.removeArrangementSection(at: 0)
+        check("arrangement.removeFromWritten", p.arrangements.count == 2 && p.arrangements.last?.groupIDs == [chorus.id] && p.groups == source)
+        p.makeArrangement([])
+        check("arrangement.uniqueNames", Set(p.arrangements.map(\.name)).count == 3 && p.ordered().isEmpty)
+
+        let store = Store.shared
+        store.update(p)
+        let playlist = Playlist(name: "Arrangement regression", items: [
+            PlaylistItem(kind: .presentation(p.id), arrangementID: aid),
+            PlaylistItem(kind: .presentation(p.id), arrangementID: p.arrangementID)])
+        store.editShow { $0.playlists.append(playlist) }
+        defer {
+            store.editShow { $0.playlists.removeAll { $0.id == playlist.id } }
+            store.delete(p.id)
+        }
+        let binding = store.arrangementBinding(p.id, playlistID: playlist.id, item: 0)
+        check("arrangement.playlistShowsOverride", binding.wrappedValue.arrangementID == aid)
+        binding.wrappedValue.insertArrangementSection(chorus.id, at: 2)
+        check("arrangement.playlistEditsShownOrder", store.presentation(p.id)?.arrangements.first?.groupIDs ==
+              [verse.id, chorus.id, chorus.id] && store.presentation(p.id)?.arrangementID == p.arrangementID &&
+              store.playlist(playlist.id)?.items[1].arrangementID == p.arrangementID)
+        // Bindings follow the item's identity even if its playlist position changes.
+        store.editShow { show in
+            if let i = show.playlists.firstIndex(where: { $0.id == playlist.id }) { show.playlists[i].items.reverse() }
+        }
+        binding.wrappedValue.arrangementID = p.arrangements[1].id
+        check("arrangement.playlistSelectionFollowsItem", store.playlist(playlist.id)?.items[1].arrangementID == p.arrangements[1].id &&
+              store.playlist(playlist.id)?.items[0].arrangementID == p.arrangementID)
+        binding.wrappedValue.arrangementID = nil
+        check("arrangement.playlistAsWritten", binding.wrappedValue.arrangementID == nil && binding.wrappedValue.ordered().count == 2)
     }
 
     private static func slide(_ s: String) -> Slide { .text(s) }
