@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct Sidebar: View {
     @Bindable var ui = UIState.shared
+    @State private var planningImport = false
     @FocusState private var searchFocused: Bool
     var store = Store.shared
     var live = Live.shared
@@ -16,6 +17,11 @@ struct Sidebar: View {
                 .background(Signal.surfaceHeader)
             GateChips(gates: [.serviceTab, .libraryTab])
 
+            if ui.sidebar == .playlists && ui.gate(.editPlaylist) == .open && ui.gate(.editLibrary) == .open {
+                Button("Import from Planning Center…") { planningImport = true }
+                    .help("Choose a Planning Center service type and upcoming plan")
+                    .padding(10)
+            }
             // The CueStack panel shares the column, below a switch.
             if ui.cueStackPanel {
                 VSplitView {
@@ -28,6 +34,7 @@ struct Sidebar: View {
             }
         }
         .background(Brand.panel)
+        .sheet(isPresented: $planningImport) { PlanningCenterImport() }
         .alert("Rename playlist", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $renameText)
             Button("Rename") {

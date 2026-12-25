@@ -108,74 +108,158 @@ enum Importer {
 }
 
 struct ImportSheet: View {
+    private enum Source: String, CaseIterable {
+        case files = "Presentations and files", services = "Planning Center", songs = "Song catalog", migration = "ProPresenter"
+        var icon: String {
+            switch self {
+            case .files: "doc.on.doc"
+            case .services: "calendar"
+            case .songs: "music.note"
+            case .migration: "arrow.right.square"
+            }
+        }
+    }
     @Environment(\.dismiss) private var dismiss
+    @State private var source = Source.files
     @State private var working = false
     @State private var result: Importer.Result?
     @State private var liveReport: String?
     @State private var targeted = false
+    @State private var planning = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Import").font(Brand.font(18, .bold))
-            Text("ProPresenter 7 and 6 files and libraries, Keynote, plain text or SongSelect lyrics, ChordPro and OpenLyrics, or search PraiseCharts. Pictures become slides: drop a batch of images, a folder or zip of them (a Canva download), or a PDF, and they come in as one presentation in name order. Playlists exported from \(AppIdentity.name) come in with their songs and media. Songs already in your library are skipped.")
-                .font(Brand.font(12)).foregroundStyle(Brand.dim)
+        VStack(spacing: 0) {
             HStack {
-                Button("Choose files") { pick(folders: false) }
-                Button("Import a ProPresenter library") { pick(folders: true) }
-                Button("Bring over ProPresenter's playlists, timers and messages") {
-                    working = true
-                    Task { @MainActor in
-                        do { liveReport = try await ProPresenterLive.run().lines.joined(separator: "\n") }
-                        catch { liveReport = error.localizedDescription }
-                        working = false
+                Text("Import into Screens").font(Signal.heading)
+                Spacer()
+                if working { ProgressView().controlSize(.small); Text("Importing…") }
+                Button("Done") { dismiss() }.disabled(working)
+            }.padding(20)
+            Divider()
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Source.allCases, id: \.self) { item in
+                        Button { source = item } label: {
+                            Label(item.rawValue, systemImage: item.icon)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                                .background(source == item ? Signal.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 6))
+                        }.buttonStyle(.plain).disabled(working)
+                    }
+                    Spacer()
+                }.padding(12).frame(width: 210).background(Signal.surface)
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(source.rawValue).font(.title2.bold())
+                        sourceControls
+                        if let result { report(result) }
+                        if let liveReport { Text(liveReport).textSelection(.enabled) }
+                    }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .frame(width: 820, height: 580)
+        .interactiveDismissDisabled(working)
+        .sheet(isPresented: $planning) { PlanningCenterImport() }
+    }
+
+    @ViewBuilder private var sourceControls: some View {
+        switch source {
+        case .files:
+            Text("Bring in a presentation, song file, PDF, or a set of images.")
+                .foregroundStyle(.secondary)
+            HStack {
+                Button("Choose files…") { pick(folders: false) }
+                Button("Choose folder…") { pick(folders: true) }
+            }.disabled(working)
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(targeted ? Signal.accent : Signal.lineStrong, style: StrokeStyle(lineWidth: 2, dash: [6]))
+                .overlay {
+                    VStack(spacing: 8) {
+                        Image(systemName: "square.and.arrow.down").font(.title)
+                        Text(working ? "Importing…" : "Drop files or folders here")
+                        Text("Images are grouped into one presentation in filename order.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                .help("Reads the ProPresenter open on this Mac through its network API. Nothing in ProPresenter changes.")
+                .frame(height: 170)
+                .dropDestination(for: URL.self) { urls, _ in
+                    guard !working else { return false }
+                    go(urls)
+                    return true
+                } isTargeted: { targeted = $0 }
+            DisclosureGroup("Supported formats") {
+                Text("ProPresenter 6 and 7, Keynote, PDF, images and image ZIPs, text, SongSelect exports, ChordPro, OpenLyrics, and Screens library bundles.")
+                    .font(.callout).foregroundStyle(.secondary).padding(.top, 8)
             }
-            .disabled(working)
+        case .services:
+            Text("Choose a service type and upcoming plan. Screens imports the service order and matches songs with your library.")
+                .foregroundStyle(.secondary)
+            Button("Browse Planning Center plans…") { planning = true }
+            Text("Connection setup is available in the plan browser. Reimporting a plan updates its existing service.")
+                .font(.callout).foregroundStyle(.secondary)
+        case .songs:
+            Text("Search the songs available through your PraiseCharts account.")
+                .foregroundStyle(.secondary)
             PraiseChartsSearch()
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(targeted ? Brand.refresh : Brand.line, style: StrokeStyle(lineWidth: 2, dash: [6]))
-                .overlay(Text(working ? "Importing" : "Or drop files and folders here").font(Brand.font(13)).foregroundStyle(Brand.dim))
-                .frame(height: 110)
-                .dropDestination(for: URL.self) { urls, _ in go(urls); return true } isTargeted: { targeted = $0 }
-            if let r = result {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(Importer.summary(r))
-                        .font(Brand.font(13, .semibold))
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(r.failed, id: \.self) { Text($0).font(Brand.font(11)).foregroundStyle(Brand.dim) }
-                            ForEach(r.notes, id: \.self) { Text($0).font(Brand.font(11)).foregroundStyle(Brand.grey) }
-                            ForEach(r.added, id: \.self) { Text($0).font(Brand.font(11)) }
-                        }
-                    }.frame(maxHeight: 180)
+        case .migration:
+            Text("Import your exported files or use ProPresenter’s published network API to bring across playlists, timers, and messages.")
+                .foregroundStyle(.secondary)
+            Button("Choose exported files…") { pick(folders: false) }.disabled(working)
+            Button("Choose library folder…") { pick(folders: true) }.disabled(working)
+            Divider()
+            Button("Import through network API…") {
+                guard !working else { return }
+                working = true
+                result = nil
+                liveReport = nil
+                Task { @MainActor in
+                    defer { working = false }
+                    do { liveReport = try await ProPresenterLive.run().lines.joined(separator: "\n") }
+                    catch { liveReport = error.localizedDescription }
+                }
+            }.disabled(working)
+        }
+    }
+
+    private func report(_ result: Importer.Result) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider()
+            Text(Importer.summary(result)).font(.headline)
+            reportGroup("Needs attention", result.failed + result.notes)
+            reportGroup("Imported", result.added + result.playlists)
+            reportGroup("Already in library", result.skipped)
+        }.textSelection(.enabled)
+    }
+
+    @ViewBuilder private func reportGroup(_ title: String, _ entries: [String]) -> some View {
+        if !entries.isEmpty {
+            DisclosureGroup("\(title) (\(entries.count))") {
+                ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                    Text(entry).font(.callout).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 3)
                 }
             }
-            if let liveReport {
-                Text(liveReport).font(Brand.font(12)).textSelection(.enabled)
-            }
-            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
         }
-        .padding(20).frame(width: 520)
     }
 
     private func pick(folders: Bool) {
+        guard !working else { return }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = folders
         panel.canChooseFiles = !folders
-        if folders, FileManager.default.fileExists(atPath: Importer.proPresenterLibraries.path) {
-            panel.directoryURL = Importer.proPresenterLibraries
-        }
         if panel.runModal() == .OK { go(panel.urls) }
     }
 
     private func go(_ urls: [URL]) {
+        guard !working, !urls.isEmpty,
+              UIState.shared.allows(.editLibrary) else { return }
         working = true
+        result = nil
+        liveReport = nil
         Task { @MainActor in
+            defer { working = false }
             result = await Importer.run(urls)
-            working = false
         }
     }
 }

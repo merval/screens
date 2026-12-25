@@ -36,15 +36,19 @@ enum TextImport {
 
     static func readText(_ url: URL) throws -> String {
         guard let data = try? Data(contentsOf: url) else { throw ImportError.unreadable(url.lastPathComponent) }
+        return try decodeText(data, name: url.lastPathComponent)
+    }
+
+    static func decodeText(_ data: Data, name: String) throws -> String {
         if data.contains(0) && !(data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])) {
-            throw ImportError.unsupported(url.lastPathComponent)
+            throw ImportError.unsupported(name)
         }
         for enc in [String.Encoding.utf8, .utf16, .windowsCP1252, .isoLatin1] {
             if let s = String(data: data, encoding: enc) {
                 return s.hasPrefix("\u{FEFF}") ? String(s.dropFirst()) : s
             }
         }
-        throw ImportError.unreadable(url.lastPathComponent)
+        throw ImportError.unreadable(name)
     }
 
     // MARK: Plain text

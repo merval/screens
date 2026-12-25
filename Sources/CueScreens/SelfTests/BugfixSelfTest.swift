@@ -102,6 +102,7 @@ enum BugfixSelfTest {
             clearMediaKeepsAudio(check)
             lenientDecoding(check)
             bibleImport(check)
+            await PlanningCenterSelfTest.run(check)
             replaceByName(check)
             storeFailures(check)
             await usageTest1018(check)
