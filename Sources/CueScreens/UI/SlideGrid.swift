@@ -225,7 +225,6 @@ struct SlideGrid: View {
     /// it scrolls with the others instead of on its own, and fires as that item.
     var playlistID: UUID? = nil
     var item: Int? = nil
-    @State private var arranging = false
     @State private var timing = false
     @Bindable var ui = UIState.shared
     var store = Store.shared
@@ -522,7 +521,7 @@ struct SlideGrid: View {
                     .background(RoundedRectangle(cornerRadius: Signal.rSM).fill(open ? Signal.accent.opacity(0.12) : Signal.surfaceRaised.opacity(0.6)))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(open ? "Hide the settings" : "Show the settings: arrangement, chords, intro, timing")
+                .buttonStyle(.plain).help(open ? "Hide the settings" : "Show the settings: chords, intro, timing")
                 if !ui.showMode, ui.gate(.editSlides) == .open {
                     // A new slide at the end (the grid's big New slide tile took a whole cell).
                     Button { ui.newSlideAfter = NewSlideRequest(presentationID: p.id, after: nil) } label: {
@@ -544,6 +543,11 @@ struct SlideGrid: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).padding(.bottom, 8)
+            if p.kind == .song || !p.arrangements.isEmpty {
+                ArrangementBuilder(presentation: store.arrangementBinding(p.id, playlistID: playlistID, item: item))
+                    .showGate(.editSlides)
+                    .padding(.horizontal, 14).padding(.bottom, 8)
+            }
             if open {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { controls(p); Spacer(minLength: 0) }
@@ -556,10 +560,9 @@ struct SlideGrid: View {
         .font(Brand.font(12))
     }
 
-    /// One quiet line of what the folded settings are: arrangement and key.
+    /// The key shown when song settings are folded away.
     private func summary(_ p: Presentation) -> String? {
         var parts: [String] = []
-        if let a = p.arrangements.first(where: { $0.id == p.arrangementID }) { parts.append(a.name) }
         if let k = p.playKey ?? p.chartKey, p.groups.contains(where: { $0.slides.contains { $0.chords != nil } }) { parts.append("Key " + k) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -596,20 +599,6 @@ struct SlideGrid: View {
             Button { timing = true } label: { Image(systemName: "timeline.selection") }
                 .buttonStyle(.plain).help("Timing: see every slide on the track and nudge some or all earlier or later")
                 .sheet(isPresented: $timing) { TimingEditor(presentationID: p.id) }
-        }
-        if p.kind == .song || !p.arrangements.isEmpty {
-            Button { arranging = true } label: { Image(systemName: "list.bullet.rectangle") }
-                .buttonStyle(.plain).help("Arrangements: the order the sections are sung")
-                .sheet(isPresented: $arranging) { ArrangementSheet(presentationID: p.id) }
-        }
-        if !p.arrangements.isEmpty {
-            Picker("", selection: Binding(get: { p.arrangementID }, set: { v in
-                var c = p; c.arrangementID = v; store.update(c)
-            })) {
-                Text("Groups as written").tag(UUID?.none)
-                ForEach(p.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }
-            .labelsHidden().fixedSize().help("Arrangement")
         }
         chordsMenu(p)
     }

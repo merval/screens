@@ -27,7 +27,7 @@ struct EditorView: View {
     @State private var buildScroll = 0
     /// The header's Build for the whole presentation is open.
     @State private var wholeBuildOpen = false
-    /// The full editor (arrangement builder, object inspector, slide settings) instead of the simple one.
+    /// The full editor (object inspector, slide settings) instead of the simple one.
     @AppStorage("editorFull") private var full = false
     @State private var notesOpen = false
 
@@ -44,14 +44,16 @@ struct EditorView: View {
         VStack(spacing: 0) {
             header
             Divider().overlay(Brand.line)
+            if p.wrappedValue.kind == .song || !p.wrappedValue.arrangements.isEmpty {
+                ArrangementBuilder(presentation: p)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                Divider().overlay(Brand.line)
+            }
             if asText {
                 textMode
             } else if !full {
                 simpleBody
             } else {
-                ArrangementBuilder(presentation: p)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                Divider().overlay(Brand.line)
                 HSplitView {
                     groupList.frame(minWidth: 220, idealWidth: 250, maxWidth: 320)
                     slideDetail.frame(minWidth: 380)
@@ -189,11 +191,9 @@ struct EditorView: View {
         if !full && !asText { summaryMenu } else { headerPickers }
     }
 
-    /// Type and arrangement stay together; the theme has its own visible control.
+    /// The presentation type; song order and theme have their own visible controls.
     private var summaryMenu: some View {
         let pr = p.wrappedValue
-        let arr = pr.arrangements.first { $0.id == pr.arrangementID }?.name
-        let parts: [String] = [pr.kind.title] + (pr.arrangements.isEmpty ? [] : [arr ?? "As written"])
         return Menu {
             Picker("Type", selection: Binding(get: { pr.kind }, set: { k in
                 p.wrappedValue.kind = k
@@ -201,21 +201,15 @@ struct EditorView: View {
             })) {
                 ForEach(PresentationKind.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
             }
-            if !pr.arrangements.isEmpty {
-                Picker("Arrangement", selection: p.arrangementID) {
-                    Text("Groups as written").tag(UUID?.none)
-                    ForEach(pr.arrangements) { Text($0.name).tag(Optional($0.id)) }
-                }
-            }
         } label: {
             HStack(spacing: 4) {
-                Text(parts.joined(separator: " · ")).lineLimit(1)
+                Text(pr.kind.title).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
             }
             .font(Signal.sans(11, .medium)).foregroundStyle(Signal.inkMuted)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help("Type and arrangement")
+        .help("Presentation type")
     }
 
     @ViewBuilder private var headerPickers: some View {
@@ -243,16 +237,6 @@ struct EditorView: View {
     @ViewBuilder private var middle: some View {
         ThemePicker(presentation: p, beforeApply: { lastChange = .distantPast })
         if full || asText { headerSettings }
-    }
-
-    @ViewBuilder private var arrangementPicker: some View {
-        if !p.wrappedValue.arrangements.isEmpty {
-            Picker("", selection: p.arrangementID) {
-                Text("Groups as written").tag(UUID?.none)
-                ForEach(p.wrappedValue.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }
-            .labelsHidden().fixedSize().help("Arrangement: the order the sections are sung. Edit it under More.")
-        }
     }
 
     @ViewBuilder private var insertTools: some View {
@@ -321,7 +305,7 @@ struct EditorView: View {
             .buttonStyle(.plain).foregroundStyle(Signal.inkMuted)
         }
         Button { full.toggle() } label: { Label(full ? "Simple" : "More", systemImage: full ? "rectangle.compress.vertical" : "slider.horizontal.3") }
-            .help(full ? "Back to the simple editor" : "The full editor: arrangements, builds, transitions, objects, slide settings, actions and chords")
+            .help(full ? "Back to the simple editor" : "The full editor: builds, transitions, objects, slide settings, actions and chords")
         Toggle("Edit as text", isOn: Binding(get: { asText }, set: { v in
             if v { draftText = Self.asLyrics(p.wrappedValue) }
             asText = v
@@ -797,65 +781,6 @@ struct BoxEditor: View {
         HStack(spacing: 3) {
             Text(l).foregroundStyle(Brand.dim)
             TextField("", value: v, format: .number.precision(.fractionLength(0))).frame(width: 58)
-        }
-    }
-}
-
-struct ArrangementEditor: View {
-    @Binding var presentation: Presentation
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("ARRANGEMENT").font(Brand.font(11, .bold)).tracking(1).foregroundStyle(Brand.dim)
-                Spacer()
-                Button("New") {
-                    let a = Arrangement(name: "Arrangement \(presentation.arrangements.count + 1)", groupIDs: presentation.groups.map(\.id))
-                    presentation.arrangements.append(a)
-                    presentation.arrangementID = a.id
-                }.buttonStyle(.link).font(Brand.font(11))
-            }
-            Picker("", selection: $presentation.arrangementID) {
-                Text("Groups as written").tag(UUID?.none)
-                ForEach(presentation.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }.labelsHidden()
-            if let ai = presentation.arrangements.firstIndex(where: { $0.id == presentation.arrangementID }) {
-                TextField("Name", text: $presentation.arrangements[ai].name).textFieldStyle(.roundedBorder)
-                FlowChips(ids: $presentation.arrangements[ai].groupIDs, groups: presentation.groups)
-                Menu("Add group") {
-                    ForEach(presentation.groups) { g in
-                        Button(g.name) { presentation.arrangements[ai].groupIDs.append(g.id) }
-                    }
-                }.fixedSize()
-                Button("Delete arrangement", role: .destructive) {
-                    presentation.arrangements.remove(at: ai); presentation.arrangementID = nil
-                }.buttonStyle(.link).font(Brand.font(11))
-            }
-        }
-    }
-}
-
-struct FlowChips: View {
-    @Binding var ids: [UUID]
-    var groups: [SlideGroup]
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 4)], alignment: .leading, spacing: 4) {
-            ForEach(Array(ids.enumerated()), id: \.offset) { i, id in
-                if let g = groups.first(where: { $0.id == id }) {
-                    HStack(spacing: 2) {
-                        Text(g.name).font(Brand.font(10, .bold)).lineLimit(1)
-                        Button { ids.remove(at: i) } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
-                            .buttonStyle(.plain).help("Take this section out of the arrangement")
-                    }
-                    .foregroundStyle(g.color.textOn)
-                    .padding(.horizontal, 6).padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(g.color.color))
-                    .contextMenu {
-                        if i > 0 { Button("Move left") { ids.swapAt(i, i - 1) } }
-                        if i < ids.count - 1 { Button("Move right") { ids.swapAt(i, i + 1) } }
-                    }
-                }
-            }
         }
     }
 }

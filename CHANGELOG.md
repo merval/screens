@@ -22,4 +22,5 @@
 - Keep the network allow-list regression check independent of the Mac's LAN address.
 - Prevent a crash when deleting an item from the stage layout editor.
 ### Changed
+- Edit song arrangements above the slides in a collapsible row. Expand to drag available sections into the order; new arrangements open empty and ready to build.
 - Share the application name across the operator window, remote, connector and output labels.

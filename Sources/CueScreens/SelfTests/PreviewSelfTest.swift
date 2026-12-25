@@ -60,6 +60,8 @@ enum PreviewSelfTest {
             }
             await capture("workspace", size: CGSize(width: 1560, height: 940)) { WorkspaceCanvasPreview() }
             await capture("editor", size: CGSize(width: 1280, height: 820)) { EditorView(presentationID: PreviewLibrary.songID) }
+            await capture("song-arrangement", size: CGSize(width: 1000, height: 640)) { SlideGrid(presentationID: PreviewLibrary.songID) }
+            await capture("song-arrangement-narrow", size: CGSize(width: 580, height: 640)) { SlideGrid(presentationID: PreviewLibrary.songID) }
             await capture("theme-chooser", size: CGSize(width: 580, height: 640)) {
                 ThemeChooser(presentation: store.binding(PreviewLibrary.songID), close: {})
             }
