@@ -1,4 +1,5 @@
 ## Unreleased
+- Declare Screens beta in the README and app metadata, validate release versions, and publish matching beta tags as GitHub pre-releases after build and regression checks pass.
 - Migrate Library and Backups to the scrolling Settings page template and shared Library, Backups and Media cards, preserving library, backup and media actions.
 - Let the outer Settings page own the header when page templates are nested, preventing duplicate General and Connections titles while retaining standalone preview headers.
 - Migrate Connections to the scrolling Settings page template and shared section cards, with a Canvas preview that avoids credential reads and model requests.

@@ -1,5 +1,8 @@
 # Screens
 
+> **Beta — under active development.** Features and behavior may change, and bugs remain.
+> Test your setup before using Screens in a live service.
+
 > Independently maintained at [merval/screens](https://github.com/merval/screens), based on
 > [Churchfront Screens](https://github.com/Churchfront/churchfront-screens).
 > This project is not affiliated with or endorsed by Churchfront.
@@ -20,6 +23,31 @@ the instructions below. It runs on Macs with Apple silicon (M1 or later), macOS 
 
 Churchfront distributes its own builds separately at [churchfront.com/churchfront-screens](https://churchfront.com/churchfront-screens/);
 those builds do not include changes specific to this repository.
+
+## Versioning and beta releases
+
+The full release version is recorded in `ScreensReleaseVersion` in
+[`Resources/Info.plist`](Resources/Info.plist), starting with `0.2.0-beta.1`.
+Beta tags use `v<version>`, for example `v0.2.0-beta.1`, `v0.2.0-beta.2`, and so on.
+The numeric `CFBundleShortVersionString` stays at the corresponding base version (`0.2.0`)
+to follow [Apple's version format](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring).
+
+For each beta, update the full version in the plist, update the base version if needed, and
+record the changes in `CHANGELOG.md`. Commit and push those changes to `main`, then tag that
+commit using the version read from the plist:
+
+```sh
+version=$(python3 Tools/check_version.py)
+git tag -a "v$version" -m "Screens $version"
+git push origin "v$version"
+```
+
+Pushing a matching beta tag runs the build and regression checks. After they pass, CI creates
+a GitHub release marked **Pre-release**, without marking it as the latest stable release.
+These releases provide source archives; signed, notarized app downloads are not published yet.
+The workflow checks that the tag and plist versions agree. Use a new beta number for each release;
+published tags should stay on their original commits.
+See [GitHub's release documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
 ## What it does
 
