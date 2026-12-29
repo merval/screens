@@ -93,6 +93,19 @@ struct SlidePanel: View {
                     }
                 }
                 words(p, ps)
+                HStack {
+                    SlideLowerThirdButton(assignment: Binding(
+                        get: { store.presentation(p.id).flatMap { slide(sid, in: $0) }?.lowerThird },
+                        set: { assignment in
+                            guard ui.allows(.editSlides) else { return }
+                            store.editSlide(sid, in: p.id) { $0.lowerThird = assignment }
+                        }), slideID: sid, allowsAutomaticTake: p.kind != .announcement)
+                        .disabled(!ui.allows(.editSlides))
+                    Spacer(minLength: 4)
+                    if let assignment = ps.slide.lowerThird {
+                        SlideLowerThirdLiveControls(assignment: assignment, slideID: sid)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Caps("When it goes live")
@@ -194,6 +207,7 @@ struct MacrosWorkspace: View {
             .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             EditRail { MacroUses(id: selected) }.frame(minWidth: 260, idealWidth: 320, maxWidth: 420)
         }
+        .screensContentArea()
     }
 
     private var list: some View {

@@ -1,0 +1,48 @@
+[
+  {
+    "url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/comments/7363937013",
+    "html_url": "https://github.com/Churchfront/churchfront-screens/pull/11#issuecomment-7363937013",
+    "issue_url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/11",
+    "id": 7363937013,
+    "node_id": "IC_kwDOWCHQ-c8AAAABtuzC9Q",
+    "user": {
+      "login": "santymrk2",
+      "id": 69694846,
+      "node_id": "MDQ6VXNlcjY5Njk0ODQ2",
+      "avatar_url": "https://avatars.githubusercontent.com/u/69694846?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/santymrk2",
+      "html_url": "https://github.com/santymrk2",
+      "followers_url": "https://api.github.com/users/santymrk2/followers",
+      "following_url": "https://api.github.com/users/santymrk2/following{/other_user}",
+      "gists_url": "https://api.github.com/users/santymrk2/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/santymrk2/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/santymrk2/subscriptions",
+      "organizations_url": "https://api.github.com/users/santymrk2/orgs",
+      "repos_url": "https://api.github.com/users/santymrk2/repos",
+      "events_url": "https://api.github.com/users/santymrk2/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/santymrk2/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "created_at": "2026-12-03T01:05:23Z",
+    "updated_at": "2026-12-03T01:05:23Z",
+    "body": "### Testing note\n\nThis one is about motion, so a still screenshot can't show it. The branch builds, and the BUGFIX suite passes with all the open fix PRs merged (222 of 222). The drag itself still needs someone to try it by hand: drag and resize an item in a stage layout, with and without Option.",
+    "author_association": "NONE",
+    "reactions": {
+      "url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/comments/7363937013/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "performed_via_github_app": null,
+    "minimized": null
+  }
+]

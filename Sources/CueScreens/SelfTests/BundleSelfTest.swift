@@ -64,8 +64,11 @@ enum BundleSelfTest {
         }
         try? "Pastor's notes".write(to: notesPath, atomically: true, encoding: .utf8)
         var text = TextStyle(); text.font = "Georgia"; text.size = 131; text.color = RGBA(r: 0.9, g: 0.1, b: 0.1)
-        let songTheme = Theme(name: "Source Song", text: text, textBox: Box(x: 100, y: 700, w: 1720, h: 300),
+        var songTheme = Theme(name: "Source Song", text: text, textBox: Box(x: 100, y: 700, w: 1720, h: 300),
                               background: RGBA(r: 0, g: 0, b: 0, a: 0), media: MediaRef(path: picture.path, kind: .image, loop: false))
+        var artwork = SlideElement(kind: .shape, box: .full)
+        artwork.source = .media(MediaRef(path: attached.path, kind: .image))
+        songTheme.layout = ThemeLayout(elements: [artwork], textSlots: [])
         store.editShow { $0.themes.append(songTheme) }
         store.setTypeTheme(.song, songTheme.id)
 
@@ -85,6 +88,10 @@ enum BundleSelfTest {
         fresh.groups[0].slides[0].label = notesPath.path
         var withMedia = Slide.text("Picture slide")
         withMedia.media = MediaRef(path: attached.path, kind: .image, loop: false)
+        let speakerDesign = LowerThird(name: "Speaker")
+        let speakerScreen = ScreenConfig(name: "Source recording", role: .audience, output: .none)
+        store.editShow { $0.lowerThirds.append(speakerDesign); $0.screens.append(speakerScreen) }
+        withMedia.lowerThird = SlideLowerThird(designID: speakerDesign.id, screenID: speakerScreen.id, words: "Jordan Lee")
         fresh.groups[0].slides.append(withMedia)
         store.update(fresh)
 
@@ -131,6 +138,9 @@ enum BundleSelfTest {
             check("text path not bundled", !media.contains(notesFile))
             check("attached picture bundled", media.contains("attached.png"))
             check("theme picture bundled", media.contains("theme-bg.png"))
+            if case .media(let ref)? = payload.themes.first(where: { $0.id == songTheme.id })?.layout?.elements.first?.source {
+                check("theme artwork points into bundle", ref.path == "cuescreens-bundle:Media/attached.png")
+            } else { check("theme artwork points into bundle", false) }
             let f = payload.presentations.first { $0.name == "Fresh Song" }
             let s0 = f?.groups[0].slides[0]
             check("slide text kept exactly", s0?.elements.first?.text == "See \(notesPath.path)")
@@ -252,8 +262,16 @@ enum BundleSelfTest {
         // 1. Themes.
         let fresh = store.presentations.first { $0.name == "Fresh Song" }
         let freshTheme = fresh.map { store.baseTheme(for: $0) }
+        check("import reports missing speaker lower-third references",
+              b.notes.contains { $0.contains("Fresh Song") && $0.contains("Choose an output screen for its lower third") }
+              && b.notes.contains { $0.contains("Fresh Song") && $0.contains("Choose a design for its lower third") })
+        check("import preserves speaker text for reassignment",
+              fresh?.groups.first?.slides.last?.lowerThird?.words == "Jordan Lee")
         check("1 imported song keeps the source look", freshTheme?.text.font == "Georgia" && freshTheme?.text.size == 131 && freshTheme?.textBox.y == 700)
         check("1 imported song's theme picture is in this library", freshTheme?.media.map { fm.fileExists(atPath: $0.path) && $0.path.hasPrefix(store.mediaDir.path) } == true)
+        if case .media(let ref)? = freshTheme?.layout?.elements.first?.source {
+            check("1 theme artwork copied into destination", ref.path.hasPrefix(store.mediaDir.path) && fm.fileExists(atPath: ref.path))
+        } else { check("1 theme artwork copied into destination", false) }
         check("1 type themes unchanged", store.show.typeThemes == typeThemesBefore)
         check("1 existing themes unchanged", themesBefore.allSatisfy { t in store.show.themes.contains(t) })
         check("1 existing songs keep this library's look", store.presentation(other.id).map { store.baseTheme(for: $0).text.font } == "Helvetica"

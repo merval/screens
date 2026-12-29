@@ -10,9 +10,6 @@ import NDIBridge
 final class NDIOutputs {
     static let shared = NDIOutputs()
 
-    /// Every NDI output's source name starts with the app's name: "Churchfront Screens Front".
-    nonisolated static let prefix = "\(AppIdentity.name) "
-
     private struct Config: Equatable { var name: String; var alpha: Bool }
     private final class Output {
         let config: Config, compositor: FrameCompositor, sink: NDISink
@@ -25,14 +22,14 @@ final class NDIOutputs {
     func sync(screens: [ScreenConfig]) {
         var wanted: [UUID: Config] = [:]
         for s in screens where s.enabled {
-            if case .ndi(let name, let alpha) = s.output { wanted[s.id] = Config(name: name.isEmpty ? s.name : name, alpha: alpha) }
+            if case .ndi(let name, let alpha) = s.output { wanted[s.id] = Config(name: Self.sourceName(name, screenName: s.name), alpha: alpha) }
         }
         for (id, out) in outputs where wanted[id] != out.config {
             out.compositor.stop(); out.compositor.remove(out.sink); out.sink.close()
             outputs[id] = nil; running[id] = nil
         }
         for (id, config) in wanted where outputs[id] == nil {
-            guard NDIFeed.runtime != nil, let handle = (Self.prefix + config.name).withCString({ ndi_send_open($0) }) else {
+            guard NDIFeed.runtime != nil, let handle = config.name.withCString({ ndi_send_open($0) }) else {
                 lastError = "NDI isn't installed on this Mac. Install the free NDI runtime from ndi.video (it comes with the NDI SDK for Apple)."
                 continue
             }
@@ -41,7 +38,7 @@ final class NDIOutputs {
             comp.add(sink)
             comp.start()
             outputs[id] = Output(config: config, compositor: comp, sink: sink)
-            running[id] = "NDI · " + config.name + (config.alpha ? " · alpha" : "")
+            running[id] = Self.runningName(config.name, alpha: config.alpha)
             lastError = nil
             Live.shared.log("NDI: sending \(config.name)")
         }
@@ -50,6 +47,15 @@ final class NDIOutputs {
     func closeAll() {
         for (_, out) in outputs { out.compositor.stop(); out.compositor.remove(out.sink); out.sink.close() }
         outputs = [:]; running = [:]
+    }
+
+    /// Use the configured source name verbatim, falling back to the screen's name.
+    static func sourceName(_ name: String, screenName: String) -> String {
+        name.isEmpty ? screenName : name
+    }
+
+    static func runningName(_ name: String, alpha: Bool) -> String {
+        "NDI · " + name + (alpha ? " · alpha" : "")
     }
 }
 

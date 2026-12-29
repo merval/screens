@@ -6,6 +6,8 @@ import AVFoundation
 /// sidebar like the Mac's System Settings. What's built for a show (looks, themes, macros,
 /// timers, messages, overlays) sits below, on its way to its own windows.
 struct SettingsView: View {
+    enum GeneralSection: String { case planningCenter }
+
     enum Page: String, CaseIterable, Identifiable {
         case video, audio, automation, connections, library, general, looks, macros, items
         var id: String { rawValue }
@@ -35,7 +37,7 @@ struct SettingsView: View {
             case .items: "timer"
             }
         }
-        static let system: [Page] = [.video, .audio, .automation, .connections, .library, .general]
+        static let system: [Page] = [.general, .video, .audio, .automation, .connections, .library]
         static let show: [Page] = [.looks, .macros, .items]
     }
 
@@ -52,16 +54,20 @@ struct SettingsView: View {
             sidebar
             Rectangle().fill(Signal.line).frame(width: 1)
             Group {
-                switch page {
-                case .video: ScreenSetupView()
-                case .audio: AudioSettings()
-                case .automation: ControlSettingsView()
-                case .connections: ConnectionsSettings()
-                case .library: LibrarySettings()
-                case .general: GeneralSettings()
-                case .looks: DesignWindowLink()
-                case .macros: MacrosSettings()
-                case .items: ItemsSettings()
+                SettingsPage(page: page, layout: .contained, actions: {
+                    if page == .video { ScreenSetupControls() }
+                }) {
+                    switch page {
+                    case .video: ScreenSetupView()
+                    case .audio: AudioSettings()
+                    case .automation: ControlSettingsView()
+                    case .connections: ConnectionsSettings()
+                    case .library: LibrarySettings()
+                    case .general: GeneralSettings()
+                    case .looks: DesignWindowLink()
+                    case .macros: MacrosSettings()
+                    case .items: ItemsSettings()
+                    }
                 }
             }
             // The page takes what's left beside the sidebar and never pushes it off the window.
@@ -75,11 +81,14 @@ struct SettingsView: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        // Capture the value before building the stable ForEach rows, so their labels
+        // are invalidated when AppStorage changes rather than retaining the first highlight.
+        let selectedPage = page
+        return VStack(alignment: .leading, spacing: 2) {
             Caps("System").padding(.horizontal, 12).padding(.top, 18).padding(.bottom, 6)
-            ForEach(Page.system) { row($0) }
+            ForEach(Page.system) { row($0, selectedPage: selectedPage) }
             Caps("Show").padding(.horizontal, 12).padding(.top, 20).padding(.bottom, 6)
-            ForEach(Page.show) { row($0) }
+            ForEach(Page.show) { row($0, selectedPage: selectedPage) }
             Spacer()
         }
         .padding(.horizontal, 8)
@@ -87,8 +96,8 @@ struct SettingsView: View {
         .background(Signal.surface)
     }
 
-    private func row(_ p: Page) -> some View {
-        let on = page == p
+    private func row(_ p: Page, selectedPage: Page) -> some View {
+        let on = selectedPage == p
         return Button { page = p } label: {
             HStack(spacing: 10) {
                 Image(systemName: p.icon).font(.system(size: 13)).frame(width: 18)
@@ -102,6 +111,7 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -109,13 +119,15 @@ struct SettingsView: View {
 struct OpenSettingsButton: View {
     var title: String
     var page: SettingsView.Page
+    var section: SettingsView.GeneralSection? = nil
     @Environment(\.openSettings) private var openSettings
     var body: some View {
         Button(title) {
             UserDefaults.standard.set(page.rawValue, forKey: "settingsPage")
+            if let section { UserDefaults.standard.set(SettingsSectionRequest(section: section).rawValue, forKey: "settingsGeneralSection") }
             openSettings()
         }
-        .buttonStyle(.link).font(Signal.sans(11))
+        .font(Signal.sans(11))
     }
 }
 
@@ -129,6 +141,7 @@ struct AudioSettings: View {
     @State private var inputs: [AudioInputs.Device] = []
     @State private var captureDevices: [AVCaptureDevice] = []
     @Environment(\.embeddedPage) private var embedded
+    @Environment(\.settingsPageHosted) private var hosted
     /// One part on its own, for a Setup page's inspector.
     enum Piece { case output, guide, vocal, record }
     var piece: Piece? = nil
@@ -325,16 +338,13 @@ struct AudioSettings: View {
     private var full: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if !embedded {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Caps("System", color: Signal.accent)
-                        Text("AUDIO").font(Signal.title).tracking(-0.28)
-                    }
-                }
+                if !embedded && !hosted { SettingsPageHeader(page: .audio) }
                 outputCard
                 inputsSection
             }
-            .padding(embedded ? 20 : 32)
+            .padding(.horizontal, embedded ? 20 : 32)
+            .padding(.bottom, embedded ? 20 : 32)
+            .padding(.top, hosted ? 0 : (embedded ? 20 : 32))
             .frame(maxWidth: 980, alignment: .leading)
         }
         .background(Signal.bg)
@@ -391,6 +401,7 @@ struct MasterDetail<Item: Identifiable & Hashable, Detail: View>: View {
             .frame(minWidth: 480)
         }
         .onAppear { if selection == nil { selection = items.first?.id } }
+        .screensContentArea()
     }
 }
 
@@ -570,6 +581,7 @@ struct MacrosSettings: View {
             }
             .frame(minWidth: 640)
         }
+        .screensContentArea()
     }
 
     // MARK: The list
@@ -577,6 +589,7 @@ struct MacrosSettings: View {
     private var list: some View {
         VStack(spacing: 0) {
             TextField("Search macros", text: $search).textFieldStyle(.roundedBorder).padding(8)
+                .accessibilityIdentifier("macros-search")
             List(selection: Binding(get: { selected }, set: { selectedKey = $0?.uuidString ?? "" })) {
                 ForEach(store.show.macros.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { m in
                     HStack(spacing: 8) {
@@ -851,45 +864,6 @@ struct PropCanvasEditor: View {
 
 // MARK: - General
 
-struct GeneralSettings: View {
-    var store = Store.shared
-    var body: some View {
-        Form {
-            Section("Service times") { ServiceTimesEditor() }
-            Section("Transitions") {
-                ShowTransitions()
-            }
-            HStack {
-                Text("Logo: \(store.show.logo?.name ?? "none")")
-                Button("Choose") { if let p = pickFile(), let m = MediaRef.from(url: URL(fileURLWithPath: p)) { store.editShow { $0.logo = m } } }
-                if store.show.logo != nil { Button("Remove") { store.editShow { $0.logo = nil } } }
-            }
-            LabeledContent("Library folder") {
-                Button(store.root.path) { NSWorkspace.shared.activateFileViewerSelecting([store.root]) }.buttonStyle(.link)
-            }
-            Text("Backups and missing media: Library and Backups.").font(.caption).foregroundStyle(.secondary)
-            PlanningCenterSettings()
-            PraiseChartsSettings()
-            Section("About") {
-                Text(Notices.text).font(Signal.sans(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                // The license and notices travel inside the app (Apache 2.0, section 4).
-                HStack(spacing: 16) {
-                    ForEach(["LICENSE", "NOTICE"], id: \.self) { f in
-                        if let url = Bundle.main.url(forResource: f, withExtension: "txt") {
-                            Button(f == "LICENSE" ? "License (Apache 2.0)" : "Notices") { NSWorkspace.shared.open(url) }.buttonStyle(.link)
-                        }
-                    }
-                }
-            }
-            Section("Keys") {
-                Text("Right, down or space: next slide. Left or up: previous. F1 clear all, F2 slide, F3 media, F4 overlays, F5 messages, F6 logo. C, V, B, P, T, E, I jump to Chorus, Verse, Bridge, Pre-Chorus, Tag, Ending, Intro. Command up and down change playlist item. Command 1 shows or hides screens.")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
 /// When the church meets, for countdowns to the next service.
 struct ServiceTimesEditor: View {
     var store = Store.shared
@@ -930,26 +904,32 @@ struct PlanningCenterSettings: View {
     @State private var working = false
 
     var body: some View {
-        Section("Planning Center") {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Make a Personal Access Token at api.planningcenteronline.com/oauth/applications, then paste its Application ID and Secret here. They stay in this Mac's keychain.")
-                .font(Signal.sans(12)).foregroundStyle(.secondary)
-            TextField("Application ID", text: $appID)
-            SecureField("Secret", text: $secret)
+                .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
+            LabeledContent("Application ID") {
+                TextField("Application ID", text: $appID).labelsHidden()
+            }
+            LabeledContent("Secret") {
+                SecureField("Secret", text: $secret).labelsHidden()
+            }
             HStack {
                 Button("Save and test") {
                     PlanningCenter.save(appID: appID, secret: secret)
                     appID = ""; secret = ""
                     test()
                 }
-                .disabled(appID.isEmpty || secret.isEmpty)
-                if PlanningCenter.signedIn { Button("Test") { test() } }
+                .disabled(working || appID.isEmpty || secret.isEmpty)
+                if PlanningCenter.signedIn { Button("Test") { test(retryAccess: true) }.disabled(working) }
                 Spacer()
-                Text(working ? "Checking…" : status).foregroundStyle(.secondary)
+                Text(working ? "Checking…" : status).foregroundStyle(Signal.inkMuted)
             }
         }
+        .textFieldStyle(.roundedBorder)
     }
 
-    private func test() {
+    private func test(retryAccess: Bool = false) {
+        if retryAccess { PlanningCenter.retryCredentialAccess() }
         working = true
         Task { @MainActor in
             do {
@@ -971,12 +951,12 @@ struct PraiseChartsSettings: View {
     @State private var signedIn = PraiseCharts.signedIn
 
     var body: some View {
-        Section("PraiseCharts") {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Search PraiseCharts, make songs from its lyrics, and put the chords from charts in your PraiseCharts library on your songs. Sign in once; it stays in this Mac's keychain.")
                 .font(Signal.sans(12)).foregroundStyle(.secondary)
             if !hasConsumer {
-                TextField("Consumer key", text: $key)
-                SecureField("Consumer secret", text: $secret)
+                LabeledContent("Consumer key") { TextField("Consumer key", text: $key).labelsHidden() }
+                LabeledContent("Consumer secret") { SecureField("Consumer secret", text: $secret).labelsHidden() }
                 Button("Save") {
                     PraiseCharts.saveConsumer(key: key.trimmingCharacters(in: .whitespacesAndNewlines), secret: secret.trimmingCharacters(in: .whitespacesAndNewlines))
                     key = ""; secret = ""; hasConsumer = PraiseCharts.hasConsumer
@@ -993,6 +973,7 @@ struct PraiseChartsSettings: View {
                 Text(working ? "Waiting for PraiseCharts…" : status).foregroundStyle(.secondary)
             }
         }
+        .textFieldStyle(.roundedBorder)
     }
 
     private func signIn() {
@@ -1039,3 +1020,13 @@ struct DesignWindowLink: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+#if DEBUG
+#Preview("Settings") {
+    ScreensPreview {
+        SettingsView()
+    }
+    .frame(width: 1220, height: 840)
+    .task { PreviewRuntime.preferences.set("general", forKey: "settingsPage") }
+}
+#endif

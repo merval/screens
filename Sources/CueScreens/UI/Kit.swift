@@ -262,3 +262,20 @@ extension EnvironmentValues {
         set { self[EmbeddedPageKey.self] = newValue }
     }
 }
+
+#if DEBUG
+#Preview("Controls") {
+    ScreensPreview {
+        VStack(alignment: .leading, spacing: 20) {
+            PageHeader(eyebrow: "Screens", title: "Controls", subtitle: "Type, spacing and control styles")
+            ModeSwitch()
+            KitPanel(title: "Song theme") {
+                ThemePicker(presentation: Store.shared.binding(PreviewLibrary.songID))
+            }
+            DefaultSongThemeControl()
+        }
+        .padding(24)
+    }
+    .frame(width: 640, height: 360)
+}
+#endif

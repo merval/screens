@@ -68,7 +68,7 @@ struct ScreenTransitionsBar: View {
             }
             .buttonStyle(.plain).foregroundStyle(table ? Signal.accent : Signal.inkMuted)
             .help("Words and media fades for every screen")
-            .popover(isPresented: $table, arrowEdge: .top) { ScreenTransitionsTable().padding(14) }
+            .screensPopover(isPresented: $table, arrowEdge: .top) { ScreenTransitionsTable().padding(14) }
 
             Menu {
                 Button("All screens") { screenKey = "" }
@@ -101,7 +101,7 @@ struct ScreenTransitionsBar: View {
             }
             .buttonStyle(.plain)
             .help(own != nil ? "\(screen?.name ?? "") has its own \(title.lowercased()) fade" : "The show's \(title.lowercased()) fade")
-            .popover(isPresented: Binding(get: { editing == layer }, set: { if !$0 { editing = nil } }), arrowEdge: .top) {
+            .screensPopover(isPresented: Binding(get: { editing == layer }, set: { if !$0 { editing = nil } }), arrowEdge: .top) {
                 Group {
                     if let s = screen {
                         InheritedTransitionEditor(title: "\(s.name): \(title.lowercased())", transition: ScreenTransitions.binding(s.id, layer),
@@ -225,7 +225,6 @@ struct SlideGrid: View {
     /// it scrolls with the others instead of on its own, and fires as that item.
     var playlistID: UUID? = nil
     var item: Int? = nil
-    @State private var arranging = false
     @State private var timing = false
     @Bindable var ui = UIState.shared
     var store = Store.shared
@@ -335,6 +334,17 @@ struct SlideGrid: View {
             }
             // No New slide tile in the grid; Edit mode has a + beside Edit in the header instead.
         }
+        .acceptsPictures("Create slide from image", requires: .editSlides) { refs, _ in
+                    let slides = refs.map { Slide(elements: [PlacedMedia.element(for: $0)]) }
+                    let ids = SlideClipboard.insert(
+                        slides,
+                        into: p.id,
+                        after: ui.selectedSlideID
+                    )
+                    if let id = ids.last {
+                        ui.selectedSlideID = id
+                    }
+                }
     }
 
     /// Unique across a playlist, where a song can appear twice.
@@ -511,7 +521,7 @@ struct SlideGrid: View {
                     .background(RoundedRectangle(cornerRadius: Signal.rSM).fill(open ? Signal.accent.opacity(0.12) : Signal.surfaceRaised.opacity(0.6)))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(open ? "Hide the settings" : "Show the settings: arrangement, theme, chords, intro, timing")
+                .buttonStyle(.plain).help(open ? "Hide the settings" : "Show the settings: chords, intro, timing")
                 if !ui.showMode, ui.gate(.editSlides) == .open {
                     // A new slide at the end (the grid's big New slide tile took a whole cell).
                     Button { ui.newSlideAfter = NewSlideRequest(presentationID: p.id, after: nil) } label: {
@@ -528,6 +538,16 @@ struct SlideGrid: View {
                     .help("Open this presentation in the editor")
             }
             .padding(.horizontal, 14).frame(height: 46)
+            HStack {
+                ThemePicker(presentation: store.binding(p.id))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.bottom, 8)
+            if p.kind == .song || !p.arrangements.isEmpty {
+                ArrangementBuilder(presentation: store.arrangementBinding(p.id, playlistID: playlistID, item: item))
+                    .showGate(.editSlides)
+                    .padding(.horizontal, 14).padding(.bottom, 8)
+            }
             if open {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { controls(p); Spacer(minLength: 0) }
@@ -540,10 +560,9 @@ struct SlideGrid: View {
         .font(Brand.font(12))
     }
 
-    /// One quiet line of what the folded settings are: arrangement and key.
+    /// The key shown when song settings are folded away.
     private func summary(_ p: Presentation) -> String? {
         var parts: [String] = []
-        if let a = p.arrangements.first(where: { $0.id == p.arrangementID }) { parts.append(a.name) }
         if let k = p.playKey ?? p.chartKey, p.groups.contains(where: { $0.slides.contains { $0.chords != nil } }) { parts.append("Key " + k) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -579,27 +598,8 @@ struct SlideGrid: View {
         if p.kind == .song {
             Button { timing = true } label: { Image(systemName: "timeline.selection") }
                 .buttonStyle(.plain).help("Timing: see every slide on the track and nudge some or all earlier or later")
-                .sheet(isPresented: $timing) { TimingEditor(presentationID: p.id) }
+                .screensSheet(isPresented: $timing) { TimingEditor(presentationID: p.id) }
         }
-        if p.kind == .song || !p.arrangements.isEmpty {
-            Button { arranging = true } label: { Image(systemName: "list.bullet.rectangle") }
-                .buttonStyle(.plain).help("Arrangements: the order the sections are sung")
-                .sheet(isPresented: $arranging) { ArrangementSheet(presentationID: p.id) }
-        }
-        if !p.arrangements.isEmpty {
-            Picker("", selection: Binding(get: { p.arrangementID }, set: { v in
-                var c = p; c.arrangementID = v; store.update(c)
-            })) {
-                Text("Groups as written").tag(UUID?.none)
-                ForEach(p.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }
-            .labelsHidden().fixedSize().help("Arrangement")
-        }
-        ThemePicker(presentation: p) { v in
-            guard ui.allows(.editSlides), var c = store.presentation(p.id) else { return }
-            c.themeID = v; store.update(c)
-        }
-        .fixedSize()
         chordsMenu(p)
     }
 }
@@ -771,3 +771,12 @@ private struct SlideClick: ViewModifier {
         }
     }
 }
+
+#if DEBUG
+#Preview("Song slides") {
+    ScreensPreview {
+        ScrollView { SlideGrid(presentationID: PreviewLibrary.songID) }
+    }
+    .frame(width: 1040, height: 760)
+}
+#endif

@@ -44,8 +44,21 @@ enum MediaFilter {
             f.radius = Float(a.blur * pointScale)
             img = (f.outputImage ?? img).cropped(to: placed)
         }
+        for swap in a.colorSwaps ?? [] {
+            if let changed = colorSwapKernel?.apply(extent: img.extent, arguments: [img,
+                CIVector(x: swap.from.r, y: swap.from.g, z: swap.from.b),
+                CIVector(x: swap.to.r, y: swap.to.g, z: swap.to.b), swap.tolerance]) { img = changed }
+        }
         return img.cropped(to: CGRect(origin: .zero, size: size))
     }
+
+    private static let colorSwapKernel = CIColorKernel(source: """
+        kernel vec4 replaceColor(__sample pixel, vec3 oldColor, vec3 newColor, float tolerance) {
+            vec4 color = unpremultiply(pixel);
+            float blend = 1.0 - smoothstep(tolerance, tolerance + 0.05, distance(color.rgb, oldColor));
+            return premultiply(vec4(mix(color.rgb, newColor, blend), color.a));
+        }
+        """)
 
     /// A video composition that applies `a` to every frame at `renderSize`,
     /// or nil when the picture is unchanged (the player then draws the file

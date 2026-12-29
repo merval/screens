@@ -1,6 +1,7 @@
 // Development self-tests: compiled into debug builds only, never into a release.
 #if DEBUG
 import AppKit
+import CoreVideo
 import SwiftUI
 
 /// CUESCREENS_TEXTTEST=<dir> (with CUESCREENS_TOOLTEST, on a library copy): text effects, text
@@ -365,7 +366,107 @@ enum TextSelfTest {
             let snap = OverlaySnapshot.take(screenID: stream.id)
             r["lower_third_in_snapshot"] = snap.slide?.lowerThird?.id == lt.id
             _ = png(ZStack { Color(white: 0.3); SnapshotOverlay(snapshot: snap).environment(\.buildNow, Date()) }, "lower_third_output", scale: 0.4)
+            var assigned = Slide.text("Room slide text")
+            assigned.lowerThird = SlideLowerThird(designID: lt.id, screenID: stream.id,
+                                                 words: "Jordan Lee\nLead Pastor", textX: 20, textY: -14)
+            if let data = try? JSONEncoder().encode(assigned) {
+                r["slide_lower_third_round_trips"] = (try? JSONDecoder().decode(Slide.self, from: data)) == assigned
+            } else {
+                r["slide_lower_third_round_trips"] = false
+            }
+            p.groups[0].slides.append(assigned)
+            p.groups[0].slides.append(.text("Next slide"))
+            store.update(p)
+            store.editShow { show in
+                guard let i = show.looks.firstIndex(where: { $0.id == show.lookID }) else { return }
+                show.looks[i].screens[stream.id]?.layers.remove(.slide)
+            }
+            live.perform(.triggerSlide(presentation: p.id, index: 1))
+            let targeted = OverlaySnapshot.take(screenID: stream.id)
+            r["slide_lower_third_uses_own_text_and_design"] = targeted.slideGraphic.current?.assignment == assigned.lowerThird
+                && targeted.slideGraphic.current?.design == lt && targeted.slide == nil && !targeted.isEmpty
+                && targeted.movingUntil != nil
+            if let room = store.show.screens.first(where: { $0.role == .audience && $0.id != stream.id }) {
+                let roomSnapshot = OverlaySnapshot.take(screenID: room.id)
+                r["slide_lower_third_leaves_room_slide_alone"] = roomSnapshot.slideGraphic.current == nil
+                    && roomSnapshot.slide?.slide.plainText == "Room slide text"
+            }
+            live.perform(.triggerSlide(presentation: p.id, index: 2))
+            let exit = OverlaySnapshot.take(screenID: stream.id)
+            r["slide_lower_third_keeps_exit_motion"] = exit.slideGraphic.current == nil
+                && exit.slideGraphic.leaving?.assignment == assigned.lowerThird && exit.movingUntil != nil
+
+            if var timed = assigned.lowerThird {
+                timed.autoClear = 0.15
+                timed.manualOnly = true
+                var manual = Slide.text("Manual lower third")
+                manual.lowerThird = timed
+                p.groups[0].slides.append(manual)
+                store.update(p)
+                live.perform(.triggerSlide(presentation: p.id, index: 3))
+                let cue = live.slide
+                r["slide_lower_third_manual_only_stays_off_on_slide_take"] = live.lowerThirds[stream.id] == nil
+                live.takeLowerThird(timed, slideID: manual.id)
+                r["slide_lower_third_manual_take_keeps_slide"] = live.lowerThirds[stream.id]?.slideID == manual.id && live.slide == cue
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                r["slide_lower_third_auto_clears_without_advancing"] = live.lowerThirds[stream.id] == nil
+                    && live.leavingLowerThirds[stream.id]?.run.slideID == manual.id && live.slide == cue
+
+                live.takeLowerThird(timed, slideID: manual.id)
+                timed.autoClear = nil
+                live.takeLowerThird(timed, slideID: manual.id)
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                r["slide_lower_third_retake_cancels_previous_timer"] = live.lowerThirds[stream.id]?.slideID == manual.id
+                live.clearLowerThird(on: stream.id)
+                r["slide_lower_third_manual_clear_keeps_slide"] = live.lowerThirds[stream.id] == nil && live.slide == cue
+
+                store.editShow { show in
+                    guard let i = show.looks.firstIndex(where: { $0.id == show.lookID }) else { return }
+                    show.looks[i].screens[stream.id]?.layers.insert(.slide)
+                }
+                let underlying = OverlaySnapshot.take(screenID: stream.id).slide
+                live.takeLowerThird(timed, slideID: manual.id)
+                let stacked = OverlaySnapshot.take(screenID: stream.id)
+                live.clearLowerThird(on: stream.id)
+                let cleared = OverlaySnapshot.take(screenID: stream.id)
+                r["slide_lower_third_overlays_existing_lower_third"] = underlying?.lowerThird?.id == lt.id
+                    && stacked.slide?.key == underlying?.key && stacked.slide?.start == underlying?.start
+                    && stacked.slideGraphic.current?.assignment == timed
+                    && cleared.slide?.key == underlying?.key && cleared.slide?.start == underlying?.start
+                    && cleared.slideGraphic.current == nil && cleared.slideGraphic.leaving?.assignment == timed
+            }
+
             live.perform(.clearAll)
+            if let assignment = assigned.lowerThird {
+                let compositor = FrameCompositor(screenID: stream.id, width: 320, height: 180, frameRate: 30, keying: true)
+                func maximumOutputAlpha() -> UInt8? {
+                    guard let buffer = compositor.renderFrame() else { return nil }
+                    CVPixelBufferLockBaseAddress(buffer, .readOnly)
+                    defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+                    guard let bytes = CVPixelBufferGetBaseAddress(buffer)?.assumingMemoryBound(to: UInt8.self) else { return nil }
+                    let stride = CVPixelBufferGetBytesPerRow(buffer)
+                    var alpha: UInt8 = 0
+                    for y in 0..<CVPixelBufferGetHeight(buffer) {
+                        for x in 0..<CVPixelBufferGetWidth(buffer) {
+                            alpha = max(alpha, bytes[y * stride + x * 4 + 3])
+                        }
+                    }
+                    return alpha
+                }
+                compositor.start()
+                live.takeLowerThird(assignment, slideID: assigned.id)
+                try? await Task.sleep(for: .seconds(1))
+                live.clearLowerThird(on: stream.id)
+                try? await Task.sleep(for: .milliseconds(60))
+                let duringExit = maximumOutputAlpha()
+                // Hold the main thread beyond the animation deadline to exercise a late timer tick.
+                usleep(700_000)
+                try? await Task.sleep(for: .milliseconds(120))
+                let afterExit = maximumOutputAlpha()
+                r["slide_lower_third_late_exit_alpha"] = [duringExit.map(Int.init) ?? -1, afterExit.map(Int.init) ?? -1]
+                r["slide_lower_third_late_exit_tick_draws_clear_frame"] = (duringExit ?? 0) > 0 && afterExit == 0
+                compositor.stop()
+            }
             store.delete(p.id)
             store.editShow { s in s.lowerThirds.removeAll { $0.id == lt.id }; s.looks = savedLooks; s.lookID = savedLook }
         }

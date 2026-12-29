@@ -1,21 +1,61 @@
-# Churchfront Screens
+# Screens
 
-[![Build](https://github.com/Churchfront/churchfront-screens/actions/workflows/build.yml/badge.svg)](https://github.com/Churchfront/churchfront-screens/actions/workflows/build.yml)
+> **Beta — under active development.** Features and behavior may change, and bugs remain.
+> Test your setup before using Screens in a live service.
+
+> Independently maintained at [merval/screens](https://github.com/merval/screens), based on
+> [Churchfront Screens](https://github.com/Churchfront/churchfront-screens).
+> This project is not affiliated with or endorsed by Churchfront.
+
+[![Build](https://github.com/merval/screens/actions/workflows/build.yml/badge.svg)](https://github.com/merval/screens/actions/workflows/build.yml)
 
 A native Mac presentation app for churches: lyrics, scripture, sermon slides, media and announcements across every
 screen in the room, the stage and the stream. It can be set up and run by talking to it through Claude.
 
-Made by [Churchfront](https://churchfront.com).
+Originally developed by [Churchfront](https://churchfront.com). This repository is independently maintained by
+[merval](https://github.com/merval). Original copyright and attribution notices are preserved in
+[LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Download
 
-The signed, notarized app is free with a Churchfront account: [churchfront.com/churchfront-screens](https://churchfront.com/churchfront-screens/).
-It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building from source is below.
+This independently maintained project does not publish signed, notarized releases yet. Build from source using
+the instructions below. It runs on Macs with Apple silicon (M1 or later), macOS 14 or later.
+
+Churchfront distributes its own builds separately at [churchfront.com/churchfront-screens](https://churchfront.com/churchfront-screens/);
+those builds do not include changes specific to this repository.
+
+## Versioning and beta releases
+
+The full release version is recorded in `ScreensReleaseVersion` in
+[`Resources/Info.plist`](Resources/Info.plist), starting with `0.2.0-beta.1`.
+Beta tags use `v<version>`, for example `v0.2.0-beta.1`, `v0.2.0-beta.2`, and so on.
+The numeric `CFBundleShortVersionString` stays at the corresponding base version (`0.2.0`)
+to follow [Apple's version format](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring).
+
+For each beta, update the full version in the plist, update the base version if needed, and
+record the changes in `CHANGELOG.md`. Commit and push those changes to `main`, then tag that
+commit using the version read from the plist:
+
+```sh
+version=$(python3 Tools/check_version.py)
+git tag -a "v$version" -m "Screens $version"
+git push origin "v$version"
+```
+
+Pushing a matching beta tag runs the build and regression checks. After they pass, CI creates
+a GitHub release marked **Pre-release**, without marking it as the latest stable release.
+These releases provide source archives; signed, notarized app downloads are not published yet.
+The workflow checks that the tag and plist versions agree. Use a new beta number for each release;
+published tags should stay on their original commits.
+See [GitHub's release documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
 ## What it does
 
 - **Services:** songs, sermons, scripture and announcements in a service order, with arrangements, chord charts and
   notes. The KJV Bible is built in.
+- **Song themes:** use the visible Theme button beside a song's slides or in its editor to preview, create, edit
+  and apply reusable themes. Choose Keep custom formatting or Apply theme to all lyrics before applying.
+  Default Song Theme updates songs following the library default; individual theme choices stay intact.
 - **Screens and looks:** any number of screens, each showing its own layers (media, slide, announcements, overlays,
   messages). A look decides what each screen shows, so the stream can get lower thirds while the room gets full
   screen lyrics. Canvases spread one picture across several LED walls.
@@ -35,9 +75,32 @@ It runs on Macs with Apple silicon (M1 or later), macOS 14 or later. Building fr
 
 ## Building
 
+Click **Bible** in the toolbar or press **⇧⌘B**. Type a reference or choose a book, chapter,
+and verse. **Show live** sends an individual preview slide to the screens. **⌘Return** starts
+at the first slide. Next and Previous step through the temporary passage. Closing the picker
+keeps it live. **Clear scripture** clears it. Only **Make slides** and **Add to service** save it.
+
+In the Bible picker, choose **Download…** to search the [Free Use Bible API](https://bible.helloao.org/)
+by translation name, language or ID. Screens lists editions the API marks as public domain.
+Downloads need an internet connection once and stay in the current library for offline use.
+The [Swift SDK](https://github.com/HelloAOLab/bible-api-swift) provides the catalog and complete editions.
+
+Choose **Import Bible…** to select a local JSON file. Screens validates it against
+[Bible.schema.json](Resources/Bible.schema.json), saves a copy in the library's `Bibles` folder,
+and selects it for preview and slides. Use a unique abbreviation for each translation.
+
+Bundled translations in `Resources/Bibles/*.json` use the same schema.
+Chapter and verse numbers start at 1 and follow array order. Use JSON `null` for a verse
+omitted from the main text, including one printed only in a footnote. For example, if Acts 8:37
+is omitted, entries 36–38 look like `["Verse 36", null, "Verse 38"]`. Slides skip the gap and
+keep verse 38 numbered 38. Check numbering against the source because the schema cannot detect
+a deleted slot. To validate locally, install
+`jsonschema` in a Python 3 virtual environment and run `python3 Tools/dev/validate_bibles.py`.
+For editor validation, add `"$schema": "../Bible.schema.json"` to the translation object.
+
 ```sh
 swift build                      # debug build, self-tests included
-Tools/make_app.sh release        # makes "Release/Churchfront Screens.app"
+Tools/make_app.sh release        # makes "Release/Screens.app"
 ```
 
 Blackmagic DeckLink output needs Blackmagic's Desktop Video SDK headers, which are not included. See
@@ -73,7 +136,7 @@ All of these are off until the operator turns them on in Setup.
 - **MIDI note map:** notes on one channel select playlists and items, fire slides, clear layers and run macros, with
   the velocity as the number. The default numbers follow the layout in ProPresenter's published MIDI settings.
 - **Presentation API:** answers the documented requests of ProPresenter's published network API on a port of its own,
-  so playback and show apps built for that API can drive Churchfront Screens. It has no password, as that API has
+  so playback and show apps built for that API can drive Screens. It has no password, as that API has
   none: other computers reach it only when Setup > Network allows them.
 - **Follow ProPresenter:** reads ProPresenter's live slide through its published API (read only) and shows the same
   slide here, for a stream or stage output beside ProPresenter.
@@ -100,5 +163,11 @@ described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CH
 ## License
 
 Apache 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). ProPresenter is a registered trademark of Renewed Vision,
-LLC; Churchfront Screens is an independent project and is not affiliated with Renewed Vision. Other product names
+LLC; Screens is an independent project and is not affiliated with Renewed Vision. Other product names
 are trademarks of their owners and are used only to describe compatibility.
+
+## Upstream changes and preserved PRs
+
+See [the maintenance guide](docs/MAINTENANCE.md) for selective imports from Churchfront and
+[the preserved upstream PR index](docs/upstream-prs/README.md) for the code snapshots and review context
+of all 20 upstream PRs open at the initial migration snapshot. These archives are separate from `main`.

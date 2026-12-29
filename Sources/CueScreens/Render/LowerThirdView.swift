@@ -7,6 +7,8 @@ import SwiftUI
 struct LowerThirdView: View {
     var design: LowerThird
     var words: String
+    var textX: Double = 0
+    var textY: Double = 0
     @Environment(\.buildStart) private var buildStart
     @Environment(\.buildNow) private var buildNow
     @Environment(\.buildEnd) private var buildEnd
@@ -102,6 +104,7 @@ struct LowerThirdView: View {
                     if !l2.isEmpty { line(l2, design.line2).frame(maxWidth: .infinity, alignment: Self.edge(design.line2.hAlign)) }
                 }
                 .frame(maxWidth: .infinity, alignment: Alignment(horizontal: textAlign, vertical: .center))
+                .offset(x: textX, y: textY)
             }
             .padding(.leading, design.padding + (design.accent != nil && design.accentSide == .left ? design.accentSize : 0))
             .padding(.trailing, design.padding)
@@ -118,5 +121,38 @@ struct LowerThirdView: View {
         var st = style
         if st.animation == nil { st.animation = design.textBuild }
         return StyledText(text: s, style: st).lineLimit(style.shrinkToFit ? 3 : nil)
+    }
+}
+
+/// The explicit graphic on this output, including the one finishing its exit.
+struct SlideLowerThirdOutput: Equatable {
+    var current: Live.LowerThirdRun?
+    var leaving: Live.LowerThirdRun?
+    var leftAt: Date?
+
+    var movingUntil: Date? {
+        let enter = current.map { $0.start.addingTimeInterval($0.design.inLength + 0.05) }
+        let exit = leaving.flatMap { graphic in leftAt.map { $0.addingTimeInterval(graphic.design.outLength + 0.05) } }
+        return [enter, exit].compactMap { $0 }.max()
+    }
+
+    @MainActor static func take(screenID: UUID, now: Date = Date()) -> Self {
+        let live = Live.shared
+        let exit = live.leavingLowerThirds[screenID]
+        let leaving = exit.flatMap { exit in
+            now.timeIntervalSince(exit.end) < exit.run.design.outLength ? exit : nil
+        }
+        return Self(current: live.lowerThirds[screenID], leaving: leaving?.run, leftAt: leaving?.end)
+    }
+
+    @ViewBuilder var view: some View {
+        if let leaving { graphic(leaving).environment(\.buildEnd, leftAt) }
+        if let current { graphic(current) }
+    }
+
+    private func graphic(_ run: Live.LowerThirdRun) -> some View {
+        LowerThirdView(design: run.design, words: run.assignment.words,
+                      textX: run.assignment.textX, textY: run.assignment.textY)
+            .environment(\.buildStart, run.start)
     }
 }

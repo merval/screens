@@ -625,7 +625,7 @@ enum ToolSelfTest {
         }
         if let p = store.presentations.first(where: { $0.name == "Jireh" }) ?? store.presentations.first(where: { $0.kind == .song }) {
             await capture(EditorView(presentationID: p.id), CGSize(width: 1300, height: 900), "editor")
-            await capture(ArrangementSheet(presentationID: p.id), CGSize(width: 920, height: 260), "arrangement-sheet")
+            await capture(ArrangementBuilder(presentation: store.binding(p.id)).padding(14), CGSize(width: 580, height: 120), "arrangement-inline")
         }
         if let p = store.presentations.first(where: { $0.name.hasPrefix("Sample Song") }) {
             await capture(SlideGrid(presentationID: p.id), CGSize(width: 1000, height: 520), "slide-grid")

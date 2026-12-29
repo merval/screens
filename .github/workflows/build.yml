@@ -3,15 +3,40 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*-beta.*']
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     # macOS 26: the app uses the macOS 26 SDK (SpeechAnalyzer for the guide track and lyric timing, behind
     # @available checks), so the runner needs Xcode 26. The app still runs on macOS 14 and later.
     runs-on: macos-26
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Validate release version
+        env:
+          RELEASE_REF_TYPE: ${{ github.ref_type }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$RELEASE_REF_TYPE" == tag ]]; then
+            python3 Tools/check_version.py --tag "$RELEASE_TAG"
+          else
+            python3 Tools/check_version.py
+          fi
+      - name: Validate bundled Bible translations
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bible-validation"
+          "$RUNNER_TEMP/bible-validation/bin/python" -m pip install jsonschema==4.23.0
+          "$RUNNER_TEMP/bible-validation/bin/python" Tools/dev/validate_bibles.py
       - name: Swift version
         run: |
           xcodebuild -version
@@ -25,3 +50,33 @@ jobs:
         run: swift build -c release
       - name: App bundle
         run: zsh Tools/make_app.sh debug
+
+  beta-release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish beta pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        # https://cli.github.com/manual/gh_release_create
+        run: |
+          python3 Tools/check_version.py --tag "$RELEASE_TAG"
+          cat > "$RUNNER_TEMP/beta-notes.md" <<'NOTES'
+          **Beta — under active development.** Features and behavior may change, and bugs remain.
+          Test your setup before using Screens in a live service.
+
+          This release provides source archives. Signed, notarized app downloads are not published yet.
+          See the README for build instructions and CHANGELOG.md for changes.
+          NOTES
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$RELEASE_TAG (Beta)" \
+            --prerelease \
+            --latest=false \
+            --notes-file "$RUNNER_TEMP/beta-notes.md"

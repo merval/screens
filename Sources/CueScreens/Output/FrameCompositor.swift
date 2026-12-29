@@ -311,6 +311,9 @@ final class FrameCompositor: @unchecked Sendable {
         }
         image = image.cropped(to: visible)
         if placed && !keying { image = image.composited(over: CIImage(color: .black).cropped(to: bounds)) }
+        if keying && image.extent.isEmpty {
+            image = CIImage(color: .clear).cropped(to: bounds)
+        }
 
         var out: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out) == kCVReturnSuccess, let out else { return nil }
@@ -482,7 +485,6 @@ private final class OverlayRenderer {
     private var generation = 0
     /// Draws 30 times a second while words build or keep moving.
     private var buildTimer: Timer?
-    private var movingUntil: Date?
     /// A clock or timer token is showing: redraw once a second, as stage screens do.
     private var ticks = false
 
@@ -513,6 +515,8 @@ private final class OverlayRenderer {
         buildTimer = nil
         for m in held { ElementPlayers.shared.release(m) }
         held = []
+        for m in heldThemeVideos { ElementPlayers.shared.release(m) }
+        heldThemeVideos = []
         for m in heldFeeds { FillFeeds.shared.release(m) }
         heldFeeds = []
     }
@@ -520,6 +524,7 @@ private final class OverlayRenderer {
     /// Videos placed on the slides showing, kept playing for this output.
     private var held: [MediaRef] = []
     private var heldFeeds: [MediaRef] = []
+    private var heldThemeVideos: [MediaRef] = []
     private var lastSlideKey: AnyHashable?
     private var lastAnnounceKey: AnyHashable?
     private var lastMediaKey: AnyHashable?
@@ -537,7 +542,7 @@ private final class OverlayRenderer {
         _ = live.canvasMedia; _ = live.stageLayouts
         _ = store.show; _ = store.presentations
         _ = TestPatterns.shared.active
-        _ = live.slideClicks
+        _ = live.slideClicks; _ = live.lowerThirds; _ = live.leavingLowerThirds
     }
 
     private func observe() {
@@ -588,6 +593,11 @@ private final class OverlayRenderer {
         // `ImageRenderer` hands back an old, uncleared picture for a view that
         // draws nothing (a cleared output showed words from minutes before).
         let snapshot = isStage ? nil : OverlaySnapshot.take(screenID: c.screenID)
+        let themeVideos = snapshot?.videoFills ?? []
+        for (media, size) in themeVideos { _ = ElementPlayers.shared.retain(media, size: size) }
+        for media in heldThemeVideos { ElementPlayers.shared.release(media) }
+        heldThemeVideos = themeVideos.map(\.0)
+        let slideGraphic = snapshot?.slideGraphic ?? SlideLowerThirdOutput.take(screenID: c.screenID)
         let scale = r.width / canvasSize.width
         var overlay = CIImage.empty()
         if isStage || snapshot?.isEmpty == false {
@@ -675,7 +685,9 @@ private final class OverlayRenderer {
         var upperTransition = ownWords ?? store.show.slideTransition
         if slideKey != lastSlideKey {
             // Build out, or a lower third's own motion, is the change.
-            upperTransition = snapshot?.leaving != nil || snapshot?.slide?.lowerThird != nil ? .cut : ownWords ?? live.slideTransitionNow
+            let hasOwnMotion = snapshot?.leaving != nil || snapshot?.slide?.lowerThird != nil
+                || slideGraphic.current != nil || slideGraphic.leaving != nil
+            upperTransition = hasOwnMotion ? .cut : ownWords ?? live.slideTransitionNow
         }
         else if announceKey != lastAnnounceKey { upperTransition = ownWords ?? live.announceTransitionNow }
         lastSlideKey = slideKey
@@ -689,7 +701,7 @@ private final class OverlayRenderer {
         for m in fillFeeds { FillFeeds.shared.retain(m) }
         for m in heldFeeds { FillFeeds.shared.release(m) }
         heldFeeds = fillFeeds
-        keepDrawingWhileMoving(snapshot?.movingUntil)
+        keepDrawingWhileMoving(snapshot?.movingUntil ?? slideGraphic.movingUntil)
         ticks = snapshot?.ticks ?? false
 
         // A redraw for a clock or a text build cuts only what didn't change: a change it happens to catch first
@@ -705,7 +717,6 @@ private final class OverlayRenderer {
 
     /// Text builds have no timeline in a rendered frame: draw again until the words stop.
     private func keepDrawingWhileMoving(_ until: Date?) {
-        movingUntil = until
         guard let until, until > Date() else {
             buildTimer?.invalidate(); buildTimer = nil
             return
@@ -713,10 +724,8 @@ private final class OverlayRenderer {
         guard buildTimer == nil else { return }
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.running, let u = self.movingUntil, u > Date() else {
-                    self?.buildTimer?.invalidate(); self?.buildTimer = nil
-                    return
-                }
+                guard let self, self.running else { return }
+                // Rendering the settled state also stops the timer if the animation has ended.
                 self.render(transition: 0)
             }
         }

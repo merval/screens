@@ -5,8 +5,14 @@ let package = Package(
     name: "CueScreens",
     platforms: [.macOS(.v14)],
     products: [
+        // Native Xcode app target reuses the package's bridge and identity modules.
+        .library(name: "ScreensSupport", targets: ["ScreensIdentity", "DeckLinkBridge", "NDIBridge"]),
         .executable(name: "CueScreens", targets: ["CueScreens"]),
         .executable(name: "cuescreens-mcp", targets: ["CueScreensMCP"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/HelloAOLab/bible-api-swift.git", from: "1.16.0"),
+        .package(url: "https://github.com/airbnb/lottie-ios.git", from: "4.6.1"),
     ],
     targets: [
         .target(name: "ScreensIdentity"),
@@ -29,7 +35,7 @@ let package = Package(
         .target(name: "NDIBridge", path: "Sources/NDIBridge"),
         .executableTarget(
             name: "CueScreens",
-            dependencies: ["DeckLinkBridge", "NDIBridge", "ScreensIdentity"],
+            dependencies: ["DeckLinkBridge", "NDIBridge", "ScreensIdentity", .product(name: "FreeUseBibleAPI", package: "bible-api-swift"), .product(name: "Lottie", package: "lottie-ios")],
             path: "Sources/CueScreens",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [

@@ -2,7 +2,8 @@
 
 | Script | What it does |
 |---|---|
-| `make_app.sh [debug\|release]` | Builds `Release/Churchfront Screens.app` (ad hoc signed). |
+| `make_app.sh [debug\|release]` | Builds `Release/Screens.app` (ad hoc signed). |
+| `check_version.py [--tag TAG]` | Validates the plist's release and numeric app versions, optionally checks a matching tag, and prints the full release version. |
 | `build_release.sh` | Builds, signs and notarizes a release, and packages the Claude connector. |
 | `make_mcpb.sh` | Packages the Claude connector (`cuescreens-mcp`) as an `.mcpb` bundle. |
 | `release.entitlements` | Entitlements for the signed release. |

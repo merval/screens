@@ -46,6 +46,9 @@ struct LowerThirdEditor: View {
                 usedBy
                 Spacer(minLength: 0)
             }
+            .acceptsPictures("Set lower-third logo", single: true) { refs, _ in
+                design.logoPath = refs.first?.path
+            }
             .padding(18)
             .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             Hairline(vertical: true)

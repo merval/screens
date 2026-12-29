@@ -108,16 +108,15 @@ struct PlaylistSlides: View {
         case .presentation(let pid):
             SlideGrid(presentationID: pid, playlistID: pl.id, item: i)
         case .header(let name):
-            Text(name).font(Signal.sans(13, .bold))
-                .foregroundStyle(item.color?.textOn ?? Signal.inkMuted)
-                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
-                .background(item.color?.color ?? Signal.surfaceHeader)
+            Text(name).lineLimit(1)
+                .modifier(PlaylistHeaderBar(color: item.color))
+                .padding(.vertical, 2)
         case .placeholder:
             EmptyView()
         case .media(let m):
             HStack(spacing: 8) {
                 Image(systemName: m.kind == .audio ? "waveform" : "film").foregroundStyle(Signal.inkMuted)
-                Text(m.name).font(Signal.sans(13, .semibold))
+                Text(item.displayTitle(fallback: m.name)).help(m.name).font(Signal.sans(13, .semibold))
                 Spacer()
                 PillButton(title: "Play", quiet: true, height: 24) { live.perform(.playMedia(m)) }
             }

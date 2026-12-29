@@ -263,6 +263,18 @@ struct SlideCanvasEditor: View {
             }
             .frame(width: w, height: h)
             .coordinateSpace(name: "slideCanvas")
+            .acceptsPictures("Place image on slide", requires: .editSlides) { refs, point in
+                guard UIState.shared.allows(.editSlides), w > 0, h > 0 else { return }
+                let added = refs.enumerated().map { i, ref in
+                    var element = PlacedMedia.element(for: ref)
+                    let offset = Double(i) * 24
+                    element.box.x = min(canvasSize.width - element.box.w, max(0, point.x * canvasSize.width / w - element.box.w / 2 + offset))
+                    element.box.y = min(canvasSize.height - element.box.h, max(0, point.y * canvasSize.height / h - element.box.h / 2 + offset))
+                    return element
+                }
+                slide.elements.append(contentsOf: added)
+                selection = Set(added.map(\.id))
+            }
             .clipped()
             .frame(width: geo.size.width, height: geo.size.height)
             // Keys come from a window key monitor, not SwiftUI focus. A focusable canvas swallowed the

@@ -74,6 +74,7 @@ struct DesignView: View {
             .layoutPriority(1)
         }
         .background(Signal.bg)
+        .screensContentArea()
         .foregroundStyle(Signal.ink)
         .font(Signal.body)
         .tint(Signal.accent)
@@ -141,7 +142,14 @@ struct DesignSidebar: View {
                     }
                 }
                 .onMove { from, to in store.editShow { s in s.themes.move(fromOffsets: from, toOffset: to) } }
-            } header: { header("Themes") { addTheme() } }
+            } header: {
+                VStack(alignment: .leading, spacing: 6) {
+                    header("Themes") { addTheme() }
+                    ThemeImportButton { themes in
+                        if let first = themes.first { design.pick = .themes(first.id) }
+                    }.buttonStyle(.borderless)
+                }
+            }
 
             Section {
                 ForEach(store.show.stageLayouts) { l in
@@ -331,6 +339,11 @@ struct ThemeEditor: View {
     var store = Store.shared
 
     var body: some View {
+        if theme.layout != nil { ThemeLayoutEditor(theme: $theme) }
+        else { classicEditor }
+    }
+
+    private var classicEditor: some View {
         // One split only (the window's): a split inside a split shared its width badly and clipped the preview.
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
@@ -371,9 +384,10 @@ struct ThemeEditor: View {
     /// Which types this theme is the default for, as switches, and who picked it on their own.
     private var usedBy: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Caps("Default theme for")
+            DefaultSongThemeControl()
+            Caps("Default theme for other types")
             FlowRow(spacing: 6) {
-                ForEach(PresentationKind.allCases, id: \.self) { k in
+                ForEach(PresentationKind.allCases.filter { $0 != .song }, id: \.self) { k in
                     let on = store.show.typeThemes?[k.rawValue] == theme.id
                     Button {
                         store.setTypeTheme(k, on ? nil : theme.id)
@@ -446,7 +460,13 @@ struct ThemeCanvas: View {
     @State private var start: Box?
 
     static func slide(_ kind: PresentationKind) -> Slide {
-        switch kind {
+        #if DEBUG
+        if PreviewRuntime.isActive, kind == .song,
+           let sample = Store.shared.presentation(PreviewLibrary.songID)?.groups.first?.slides.first {
+            return sample.flattened
+        }
+        #endif
+        return switch kind {
         case .song: .text("Amazing grace how sweet the sound\nThat saved a wretch like me")
         case .message: .text("Grace changes everything")
         case .announcement: .text("Family lunch after the second service\nEveryone is welcome")
@@ -731,3 +751,10 @@ struct StageDesigner: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Theme designer") {
+    ScreensPreview { ThemeEditor(theme: Store.shared.showBinding.themes[0]) }
+        .frame(width: 1080, height: 760)
+}
+#endif

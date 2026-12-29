@@ -132,6 +132,7 @@ final class OutputWindows {
     static var syncCount = 0
 
     func sync(force: Bool = false) {
+        guard !PreviewRuntime.isActive else { return }
         Self.syncCount += 1
         let store = Store.shared
         DisplayInfo.savedIDs = Set(store.show.screens.compactMap { s in

@@ -75,6 +75,7 @@ struct TextStyle: Codable, Hashable {
     var tracking: Double = 0              // letter spacing, points
     var shadowStyle: TextShadow? = nil    // the shadow's look when `shadow` is on; nil is the classic soft one
     var glow: TextGlow? = nil
+    var importedGradient: GraphicGradient? = nil
     var gradient: TextGradient? = nil     // the color fades to this one
     var lineBox: LineBox? = nil           // a box behind each line, as captions and lower thirds do
     var animation: TextAnimation? = nil   // the build when the words go live
@@ -104,6 +105,7 @@ struct TextStyle: Codable, Hashable {
         tracking = (try? c.decode(Double.self, forKey: .tracking)) ?? d.tracking
         shadowStyle = try? c.decode(TextShadow.self, forKey: .shadowStyle)
         glow = try? c.decode(TextGlow.self, forKey: .glow)
+        importedGradient = try? c.decode(GraphicGradient.self, forKey: .importedGradient)
         gradient = try? c.decode(TextGradient.self, forKey: .gradient)
         lineBox = try? c.decode(LineBox.self, forKey: .lineBox)
         animation = try? c.decode(TextAnimation.self, forKey: .animation)
@@ -202,6 +204,7 @@ struct SlideElement: Codable, Hashable, Identifiable {
     var feather: Double = 0              // soft edges, points
     var dropShadow: TextShadow? = nil    // a shadow behind the whole object
     var sourceFillsText = false          // `source` fills the letters instead of the box behind them
+    var graphic: GraphicStyle? = nil
     var keepsShape = false               // width and height change together
     var build: ElementBuild? = nil       // its build, apart from its font and look; nil in older libraries (`textStyle`)
 
@@ -237,6 +240,7 @@ struct SlideElement: Codable, Hashable, Identifiable {
         feather = (try? c.decode(Double.self, forKey: .feather)) ?? 0
         dropShadow = try? c.decode(TextShadow.self, forKey: .dropShadow)
         sourceFillsText = (try? c.decode(Bool.self, forKey: .sourceFillsText)) ?? false
+        graphic = try? c.decode(GraphicStyle.self, forKey: .graphic)
         keepsShape = (try? c.decode(Bool.self, forKey: .keepsShape)) ?? false
         build = try? c.decode(ElementBuild.self, forKey: .build)
     }
@@ -299,6 +303,22 @@ enum ShapeKind: String, Codable, CaseIterable {
     var icon: String { switch self { case .rectangle: "rectangle"; case .ellipse: "circle"; case .line: "line.diagonal"; case .triangle: "triangle" } }
 }
 
+struct LowerThirdCue: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var assignment: SlideLowerThird
+}
+
+struct SlideLowerThird: Codable, Hashable {
+    var designID: UUID? = nil
+    var screenID: UUID? = nil
+    var words = ""
+    var textX: Double = 0
+    var textY: Double = 0
+    var autoClear: Double? = nil
+    var manualOnly: Bool? = nil
+}
+
 struct Slide: Codable, Hashable, Identifiable {
     var id = UUID()
     var label: String = ""
@@ -315,6 +335,7 @@ struct Slide: Codable, Hashable, Identifiable {
     var background: RGBA? = nil          // a color behind this slide's objects, over the theme's
     /// Who last set what it does when it goes live: "ai" (a connector call) or "you" (the operator).
     var cuesBy: String? = nil
+    var lowerThird: SlideLowerThird? = nil
 
     /// Text a stage display or remote shows: every text element joined.
     var plainText: String {
@@ -359,6 +380,7 @@ struct Slide: Codable, Hashable, Identifiable {
         mediaTransition = try? c.decode(Transition.self, forKey: .mediaTransition)
         background = try? c.decode(RGBA.self, forKey: .background)
         cuesBy = try? c.decode(String.self, forKey: .cuesBy)
+        lowerThird = try? c.decode(SlideLowerThird.self, forKey: .lowerThird)
     }
 }
 
@@ -437,6 +459,8 @@ struct Presentation: Codable, Hashable, Identifiable {
     var groups: [SlideGroup] = []
     var arrangements: [Arrangement] = []
     var arrangementID: UUID? = nil
+    // A scripture cue keeps the layout the operator previewed, even after template edits.
+    var scriptureTheme: Theme?
     var themeID: UUID? = nil             // an override; nil follows its type's theme
     var build: ElementBuild? = nil       // the build for every slide; nil or.theme follows the theme
     var ccli = CCLIInfo()
@@ -486,6 +510,7 @@ struct Presentation: Codable, Hashable, Identifiable {
         arrangements = c.decodeLossy([Arrangement].self, forKey: .arrangements) ?? []
         arrangementID = try? c.decode(UUID.self, forKey: .arrangementID)
         build = try? c.decode(ElementBuild.self, forKey: .build)
+        scriptureTheme = try? c.decode(Theme.self, forKey: .scriptureTheme)
         themeID = try? c.decode(UUID.self, forKey: .themeID)
         ccli = (try? c.decode(CCLIInfo.self, forKey: .ccli)) ?? CCLIInfo()
         loops = (try? c.decode(Bool.self, forKey: .loops)) ?? false
@@ -560,6 +585,7 @@ struct Theme: Codable, Hashable, Identifiable {
     var text = TextStyle()
     var textBox: Box = .safe
     var background: RGBA = .black
+    var layout: ThemeLayout? = nil
     var media: MediaRef? = nil           // theme background image or loop
 
     init(id: UUID = UUID(), name: String, text: TextStyle = TextStyle(), textBox: Box = .safe, background: RGBA = .black, media: MediaRef? = nil) {
@@ -574,6 +600,7 @@ struct Theme: Codable, Hashable, Identifiable {
         textBox = (try? c.decode(Box.self, forKey: .textBox)) ?? .safe
         background = (try? c.decode(RGBA.self, forKey: .background)) ?? .black
         media = try? c.decode(MediaRef.self, forKey: .media)
+        layout = try? c.decode(ThemeLayout.self, forKey: .layout)
     }
 }
 
@@ -591,7 +618,12 @@ struct PlaylistItem: Codable, Hashable, Identifiable {
     var kind: PlaylistItemKind
     var arrangementID: UUID? = nil
     var color: RGBA? = nil
-    var label: String? = nil             // Director's title when it differs from the slides' (versions of one song)
+    var label: String? = nil             // Service item's title when it differs from the shared presentation or media name.
+
+    func displayTitle(fallback: String) -> String {
+        let title = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return title.isEmpty ? fallback : title
+    }
 }
 
 struct Playlist: Codable, Hashable, Identifiable {
@@ -1185,6 +1217,7 @@ struct AudioPlaylist: Codable, Hashable, Identifiable {
 }
 
 struct ShowConfig: Codable {
+    var scriptureTemplates: [ScriptureTemplate] = []
     var themes: [Theme] = []
     var playlists: [Playlist] = []
     var screens: [ScreenConfig] = []
@@ -1209,6 +1242,7 @@ struct ShowConfig: Codable {
     var directorLinks: [String: UUID] = [:]  // a Director song id to the presentation the operator gave it (ServiceSync)
     var typeThemes: [String: UUID]? = nil    // each presentation type's theme, by `PresentationKind` raw value; nil until seeded
     var showProfile = ShowProfile()          // what Show mode leaves open, locks or hides
+    var lowerThirdCues: [LowerThirdCue] = []
     var lowerThirds: [LowerThird] = []       // lower third designs, for a look's stream or side screens
     var mediaCollections: [ItemCollection] = []  // named groups of media bin items
     var mediaFolders: [MediaFolder] = []          // folders on this Mac the media and audio browser shows in place
@@ -1220,6 +1254,7 @@ struct ShowConfig: Codable {
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        scriptureTemplates = c.decodeLossy([ScriptureTemplate].self, forKey: .scriptureTemplates) ?? []
         themes = c.decodeLossy([Theme].self, forKey: .themes) ?? []
         playlists = c.decodeLossy([Playlist].self, forKey: .playlists) ?? []
         screens = c.decodeLossy([ScreenConfig].self, forKey: .screens) ?? []
@@ -1241,6 +1276,7 @@ struct ShowConfig: Codable {
         macroCollections = c.decodeLossy([ItemCollection].self, forKey: .macroCollections) ?? []
         propCollections = c.decodeLossy([ItemCollection].self, forKey: .propCollections) ?? []
         canvases = c.decodeLossy([MediaCanvas].self, forKey: .canvases) ?? []
+        lowerThirdCues = c.decodeLossy([LowerThirdCue].self, forKey: .lowerThirdCues) ?? []
         lowerThirds = c.decodeLossy([LowerThird].self, forKey: .lowerThirds) ?? []
         mediaCollections = c.decodeLossy([ItemCollection].self, forKey: .mediaCollections) ?? []
         mediaFolders = c.decodeLossy([MediaFolder].self, forKey: .mediaFolders) ?? []

@@ -141,7 +141,7 @@ struct MacrosTool: View {
             macroSection.padding(.vertical, 16)
             if showClear { Hairline(); clearSection.padding(.top, 16) }
         }
-        .sheet(item: Binding(get: { editingMacro.map(IDBox.init) }, set: { editingMacro = $0?.id })) { box in MacroEditorSheet(macroID: box.id) }
+        .screensSheet(item: Binding(get: { editingMacro.map(IDBox.init) }, set: { editingMacro = $0?.id })) { box in MacroEditorSheet(macroID: box.id) }
         .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
     }
 
@@ -425,6 +425,10 @@ struct OperatorPanel: View {
             toolbar.padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: listView ? 10 : 14) {
+                    if UIState.shared.shows(.overlays) {
+                        LowerThirdsTool().disabled(UIState.shared.gate(.overlays) != .open)
+                        Divider()
+                    }
                     if store.show.macros.isEmpty {
                         Text("No macros yet. Switch to Edit mode, or ask Claude to build them.")
                             .font(Signal.sans(12)).foregroundStyle(Signal.inkSubtle).padding(.top, 8)

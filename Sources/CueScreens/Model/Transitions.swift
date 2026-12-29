@@ -165,6 +165,7 @@ struct MediaAdjust: Codable, Hashable {
     var offsetY: Double = 0             // down is positive
     var flipH = false
     var flipV = false
+    var colorSwaps: [ColorSwap]? = nil
     var brightness: Double = 0          // -1...1
     var contrast: Double = 1            // 0...2
     var saturation: Double = 1          // 0...2, 0 is black and white
@@ -185,6 +186,7 @@ struct MediaAdjust: Codable, Hashable {
         offsetY = (try? c.decode(Double.self, forKey: .offsetY)) ?? 0
         flipH = (try? c.decode(Bool.self, forKey: .flipH)) ?? false
         flipV = (try? c.decode(Bool.self, forKey: .flipV)) ?? false
+        colorSwaps = try? c.decode([ColorSwap].self, forKey: .colorSwaps)
         brightness = (try? c.decode(Double.self, forKey: .brightness)) ?? 0
         contrast = (try? c.decode(Double.self, forKey: .contrast)) ?? 1
         saturation = (try? c.decode(Double.self, forKey: .saturation)) ?? 1
@@ -198,7 +200,7 @@ struct MediaAdjust: Codable, Hashable {
 
     /// True when the picture itself is changed (not just timing or sound).
     var changesPicture: Bool {
-        scaling != .fill || abs(zoom - 1) > 0.001 || abs(offsetX) > 0.5 || abs(offsetY) > 0.5 || flipH || flipV
+        !(colorSwaps ?? []).isEmpty || scaling != .fill || abs(zoom - 1) > 0.001 || abs(offsetX) > 0.5 || abs(offsetY) > 0.5 || flipH || flipV
             || abs(brightness) > 0.001 || abs(contrast - 1) > 0.001 || abs(saturation - 1) > 0.001 || blur > 0.05
     }
 

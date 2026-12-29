@@ -24,6 +24,7 @@ struct CueScreensApp: App {
     var body: some Scene {
         Window(AppIdentity.name, id: "main") {
             MainView()
+                .screensContentArea()
                 .connectorConfirmations()   // claude asks before deleting
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1180, minHeight: 720)
@@ -34,6 +35,7 @@ struct CueScreensApp: App {
 
         Window("Screen Setup", id: "screens") {
             ScreenSetupView()
+                .screensContentArea()
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 860, minHeight: 640)
         }
@@ -42,6 +44,7 @@ struct CueScreensApp: App {
         // Looks, Themes and Stage, side by side in their own window.
         Window("Looks, Themes and Stage", id: "design") {
             DesignView()
+                .screensContentArea()
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 980, minHeight: 620)
         }
@@ -49,12 +52,13 @@ struct CueScreensApp: App {
 
         // Help > CueScreens Help (the item only said help isn't available).
         Window("\(AppIdentity.name) Help", id: "help") {
-            HelpView().preferredColorScheme(.dark)
+            HelpView().screensContentArea().preferredColorScheme(.dark)
         }
         .windowResizability(.contentSize)
 
         Settings {
             SettingsView()
+                .screensContentArea()
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1120, idealWidth: 1220, minHeight: 640, idealHeight: 840)   // room for the sidebar and a screen card
         }
@@ -64,6 +68,12 @@ struct CueScreensApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
+        if PreviewRuntime.isActive {
+            #if DEBUG
+            PreviewSelfTest.runIfAsked()
+            #endif
+            return
+        }
         NSApp.setActivationPolicy(.regular)
         MainActor.assumeIsolated {
             _ = Store.shared
@@ -341,7 +351,7 @@ struct CueScreensCommands: Commands {
             Button("Adjust Timing...") { UIState.shared.showTiming = true }
                 .keyboardShortcut("t", modifiers: [.command, .option])
                 .disabled(UIState.shared.presentationID == nil)
-            Button("Bible...") { if UIState.shared.allows(.editLibrary) { UIState.shared.showBible = true } }
+            Button("Bible...") { UIState.shared.showBible = true }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
         }
         CommandGroup(after: .sidebar) {
@@ -349,6 +359,7 @@ struct CueScreensCommands: Commands {
             Button("Customize Show Mode...") { UIState.shared.customizeShowMode() }
             Button("Looks, Themes and Stage...") { DesignWindow.open() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
+            Button("Themes…") { DesignWindow.open(.themes(nil)) }
             Button(UIState.shared.monitorsOff ? "Show Program and Next" : "Hide Program and Next") { UIState.shared.monitorsOff.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .option])
             Button(UIState.shared.playlistBinOpen ? "Hide Playlists" : "Show Playlists") { UIState.shared.playlistBinOpen.toggle() }
@@ -390,6 +401,7 @@ struct CueScreensCommands: Commands {
 @MainActor
 enum AppLaunch {
     static func startServices() {
+        guard !PreviewRuntime.isActive else { return }
         // The engine test is a second copy of the app: no ports, no connector. So are the library
         // test and CUESCREENS_GUITEST, a copy to drive by hand beside the operator's own.
         let env = ProcessInfo.processInfo.environment

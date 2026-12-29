@@ -27,7 +27,7 @@ struct EditorView: View {
     @State private var buildScroll = 0
     /// The header's Build for the whole presentation is open.
     @State private var wholeBuildOpen = false
-    /// The full editor (arrangement builder, object inspector, slide settings) instead of the simple one.
+    /// The full editor (object inspector, slide settings) instead of the simple one.
     @AppStorage("editorFull") private var full = false
     @State private var notesOpen = false
 
@@ -44,21 +44,24 @@ struct EditorView: View {
         VStack(spacing: 0) {
             header
             Divider().overlay(Brand.line)
+            if p.wrappedValue.kind == .song || !p.wrappedValue.arrangements.isEmpty {
+                ArrangementBuilder(presentation: p)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                Divider().overlay(Brand.line)
+            }
             if asText {
                 textMode
             } else if !full {
                 simpleBody
             } else {
-                ArrangementBuilder(presentation: p)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                Divider().overlay(Brand.line)
                 HSplitView {
                     groupList.frame(minWidth: 220, idealWidth: 250, maxWidth: 320)
                     slideDetail.frame(minWidth: 380)
                 }
+                .screensContentArea()
             }
         }
-        .sheet(item: $editingMedia) { target in
+        .screensSheet(item: $editingMedia) { target in
             if let s = slideBinding, let m = mediaBinding(target, in: s) {
                 MediaEditorSheet(media: m, placedSize: placedSize(target, in: s.wrappedValue))
             }
@@ -189,11 +192,9 @@ struct EditorView: View {
         if !full && !asText { summaryMenu } else { headerPickers }
     }
 
-    /// Type, theme and arrangement in one quiet menu, shown as a one-line summary.
+    /// The presentation type; song order and theme have their own visible controls.
     private var summaryMenu: some View {
         let pr = p.wrappedValue
-        let arr = pr.arrangements.first { $0.id == pr.arrangementID }?.name
-        let parts: [String] = [pr.kind.title, store.baseTheme(for: pr).name] + (pr.arrangements.isEmpty ? [] : [arr ?? "As written"])
         return Menu {
             Picker("Type", selection: Binding(get: { pr.kind }, set: { k in
                 p.wrappedValue.kind = k
@@ -201,26 +202,15 @@ struct EditorView: View {
             })) {
                 ForEach(PresentationKind.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
             }
-            Picker("Theme", selection: Binding(get: { pr.themeID }, set: { p.wrappedValue.themeID = $0 })) {
-                Text("\(pr.kind.plural) theme (\(store.typeTheme(pr.kind)?.name ?? store.defaultTheme.name))").tag(UUID?.none)
-                Divider()
-                ForEach(store.show.themes) { Text($0.name).tag(Optional($0.id)) }
-            }
-            if !pr.arrangements.isEmpty {
-                Picker("Arrangement", selection: p.arrangementID) {
-                    Text("Groups as written").tag(UUID?.none)
-                    ForEach(pr.arrangements) { Text($0.name).tag(Optional($0.id)) }
-                }
-            }
         } label: {
             HStack(spacing: 4) {
-                Text(parts.joined(separator: " · ")).lineLimit(1)
+                Text(pr.kind.title).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
             }
             .font(Signal.sans(11, .medium)).foregroundStyle(Signal.inkMuted)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help("Type, theme and arrangement")
+        .help("Presentation type")
     }
 
     @ViewBuilder private var headerPickers: some View {
@@ -231,7 +221,6 @@ struct EditorView: View {
             ForEach(PresentationKind.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
         }.labelsHidden().frame(width: 150)
             .help("The type: announcements play on the Announcements layer, everything else on the Slide layer")
-        ThemePicker(presentation: p.wrappedValue) { p.wrappedValue.themeID = $0 }.frame(width: 220)
     }
 
     @ViewBuilder private var headerSettings: some View {
@@ -247,17 +236,8 @@ struct EditorView: View {
 
     /// The simple editor puts adding things here; the full one its build, transitions and loop settings.
     @ViewBuilder private var middle: some View {
-        if full || asText { headerSettings } else { EmptyView() }
-    }
-
-    @ViewBuilder private var arrangementPicker: some View {
-        if !p.wrappedValue.arrangements.isEmpty {
-            Picker("", selection: p.arrangementID) {
-                Text("Groups as written").tag(UUID?.none)
-                ForEach(p.wrappedValue.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }
-            .labelsHidden().fixedSize().help("Arrangement: the order the sections are sung. Edit it under More.")
-        }
+        ThemePicker(presentation: p, beforeApply: { lastChange = .distantPast })
+        if full || asText { headerSettings }
     }
 
     @ViewBuilder private var insertTools: some View {
@@ -326,7 +306,7 @@ struct EditorView: View {
             .buttonStyle(.plain).foregroundStyle(Signal.inkMuted)
         }
         Button { full.toggle() } label: { Label(full ? "Simple" : "More", systemImage: full ? "rectangle.compress.vertical" : "slider.horizontal.3") }
-            .help(full ? "Back to the simple editor" : "The full editor: arrangements, builds, transitions, objects, slide settings, actions and chords")
+            .help(full ? "Back to the simple editor" : "The full editor: builds, transitions, objects, slide settings, actions and chords")
         Toggle("Edit as text", isOn: Binding(get: { asText }, set: { v in
             if v { draftText = Self.asLyrics(p.wrappedValue) }
             asText = v
@@ -547,8 +527,14 @@ struct EditorView: View {
         let theme = store.theme(for: p.wrappedValue)
         if let s = slideBinding {
             // Always there. With nothing picked it formats every text box on the slide.
-            FormatBar(slide: s, presentation: p, selection: $selection, theme: theme)
-                .frame(minHeight: 40)
+            HStack(spacing: 0) {
+                FormatBar(slide: s, presentation: p, selection: $selection, theme: theme)
+                SlideLowerThirdButton(assignment: s.lowerThird, slideID: s.wrappedValue.id,
+                                     allowsAutomaticTake: p.wrappedValue.kind != .announcement)
+                    .id(s.wrappedValue.id)
+                    .padding(.trailing, 12)
+            }
+            .frame(minHeight: 40)
             Divider().overlay(Brand.line)
             GeometryReader { geo in
                 let pad: CGFloat = 12, stripH: CGFloat = 128, panelsMin: CGFloat = 110
@@ -642,7 +628,14 @@ struct EditorView: View {
                         Text("\(selection.count) objects selected. Use Align and Arrange above, or drag them together.")
                             .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
                     }
-                    Caps("Slide").padding(.top, 6)
+                    HStack {
+                        Caps("Slide")
+                        Spacer()
+                        SlideLowerThirdButton(assignment: s.lowerThird, slideID: s.wrappedValue.id,
+                                     allowsAutomaticTake: p.wrappedValue.kind != .announcement).id(s.wrappedValue.id)
+                    }
+                    .frame(maxWidth: 900)
+                    .padding(.top, 6)
                     Form {
                         TextField("Label", text: s.label)
                         HStack {
@@ -793,65 +786,6 @@ struct BoxEditor: View {
     }
 }
 
-struct ArrangementEditor: View {
-    @Binding var presentation: Presentation
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("ARRANGEMENT").font(Brand.font(11, .bold)).tracking(1).foregroundStyle(Brand.dim)
-                Spacer()
-                Button("New") {
-                    let a = Arrangement(name: "Arrangement \(presentation.arrangements.count + 1)", groupIDs: presentation.groups.map(\.id))
-                    presentation.arrangements.append(a)
-                    presentation.arrangementID = a.id
-                }.buttonStyle(.link).font(Brand.font(11))
-            }
-            Picker("", selection: $presentation.arrangementID) {
-                Text("Groups as written").tag(UUID?.none)
-                ForEach(presentation.arrangements) { Text($0.name).tag(Optional($0.id)) }
-            }.labelsHidden()
-            if let ai = presentation.arrangements.firstIndex(where: { $0.id == presentation.arrangementID }) {
-                TextField("Name", text: $presentation.arrangements[ai].name).textFieldStyle(.roundedBorder)
-                FlowChips(ids: $presentation.arrangements[ai].groupIDs, groups: presentation.groups)
-                Menu("Add group") {
-                    ForEach(presentation.groups) { g in
-                        Button(g.name) { presentation.arrangements[ai].groupIDs.append(g.id) }
-                    }
-                }.fixedSize()
-                Button("Delete arrangement", role: .destructive) {
-                    presentation.arrangements.remove(at: ai); presentation.arrangementID = nil
-                }.buttonStyle(.link).font(Brand.font(11))
-            }
-        }
-    }
-}
-
-struct FlowChips: View {
-    @Binding var ids: [UUID]
-    var groups: [SlideGroup]
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 4)], alignment: .leading, spacing: 4) {
-            ForEach(Array(ids.enumerated()), id: \.offset) { i, id in
-                if let g = groups.first(where: { $0.id == id }) {
-                    HStack(spacing: 2) {
-                        Text(g.name).font(Brand.font(10, .bold)).lineLimit(1)
-                        Button { ids.remove(at: i) } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
-                            .buttonStyle(.plain).help("Take this section out of the arrangement")
-                    }
-                    .foregroundStyle(g.color.textOn)
-                    .padding(.horizontal, 6).padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(g.color.color))
-                    .contextMenu {
-                        if i > 0 { Button("Move left") { ids.swapAt(i, i - 1) } }
-                        if i < ids.count - 1 { Button("Move right") { ids.swapAt(i, i + 1) } }
-                    }
-                }
-            }
-        }
-    }
-}
-
 func pickFile(images: Bool = false) -> String? {
     let panel = NSOpenPanel()
     panel.allowedContentTypes = images ? [.image] : [.image, .movie, .audio]
@@ -948,7 +882,7 @@ struct PresentationBuildButton: View {
     var body: some View {
         Button { open.toggle() } label: { Label(label, systemImage: "sparkles") }
             .help("The build for every slide of this \(name). A slide can have its own on its Build card.")
-            .popover(isPresented: $open, arrowEdge: .bottom) {
+            .screensPopover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 12) {
                     Caps("Build for the whole \(name)")
                     Picker("", selection: mode) {
@@ -1001,7 +935,7 @@ struct PresentationTransitionsButton: View {
 
     var body: some View {
         Button("Transitions") { open.toggle() }
-            .popover(isPresented: $open, arrowEdge: .bottom) {
+            .screensPopover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 14) {
                     InheritedTransitionEditor(title: "Slides (words)", transition: $presentation.slideTransition,
                                               inherited: store.show.slideTransition, inheritedFrom: "the show's", opaque: false)
@@ -1028,23 +962,6 @@ enum PlacedMedia {
     }
 }
 
-/// A presentation's theme: its type's (the usual) or one of its own.
-struct ThemePicker: View {
-    var presentation: Presentation
-    var set: (UUID?) -> Void
-    var store = Store.shared
-
-    var body: some View {
-        Picker("", selection: Binding(get: { presentation.themeID }, set: set)) {
-            Text("\(presentation.kind.plural) theme (\(store.typeTheme(presentation.kind)?.name ?? store.defaultTheme.name))").tag(UUID?.none)
-            Divider()
-            ForEach(store.show.themes) { Text($0.name).tag(Optional($0.id)) }
-        }
-        .labelsHidden()
-        .help("Theme. Leave it on the \(presentation.kind.plural.lowercased()) theme to follow the type; pick another to override it for this one.")
-    }
-}
-
 /// How long each announcement slide stays up before the next.
 struct AdvanceMenu: View {
     @Binding var presentation: Presentation
@@ -1068,3 +985,10 @@ struct AdvanceMenu: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Slide editor") {
+    ScreensPreview { EditorView(presentationID: PreviewLibrary.songID) }
+        .frame(width: 1280, height: 820)
+}
+#endif

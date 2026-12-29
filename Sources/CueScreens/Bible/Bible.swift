@@ -7,12 +7,18 @@ import Foundation
 final class Bible: @unchecked Sendable {
     static let kjv = Bible(resource: "KJV")
 
-    struct Book: Decodable { var name: String; var chapters: [[String]] }
-    private struct File: Decodable { var translation: String; var abbreviation: String; var books: [Book] }
+    struct Book: Decodable { var name: String; var chapters: [[String?]] }
+    struct File: Decodable { var translation: String; var abbreviation: String; var books: [Book] }
 
     let translation: String
     let abbreviation: String
     let books: [Book]
+
+    init(file: File) {
+        translation = file.translation
+        abbreviation = file.abbreviation
+        books = file.books
+    }
 
     init(resource: String) {
         var url = Bundle.main.url(forResource: resource, withExtension: "json", subdirectory: "Bibles")
@@ -30,8 +36,9 @@ final class Bible: @unchecked Sendable {
             // The source sets a space before some punctuation ("the LORD , all").
             let rx = try? NSRegularExpression(pattern: #"\s+([,;:.?!])"#)
             books = f.books.map { b in
-                Book(name: b.name, chapters: b.chapters.map { ch in ch.map { v in
-                    rx.map { $0.stringByReplacingMatches(in: v, range: NSRange(v.startIndex..., in: v), withTemplate: "$1") } ?? v
+                Book(name: b.name, chapters: b.chapters.map { ch in ch.map { verse in
+                    guard let v = verse else { return nil }
+                    return rx.map { $0.stringByReplacingMatches(in: v, range: NSRange(v.startIndex..., in: v), withTemplate: "$1") } ?? v
                 } })
             }
         } else {
@@ -94,7 +101,7 @@ final class Bible: @unchecked Sendable {
         var lastChapter: Int?
         for part in cleaned.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !part.isEmpty {
             // Split "1 Corinthians 13:4-7" into the book words and the numbers.
-            let pattern = #"^\s*((?:[1-3]\s*)?[A-Za-z][A-Za-z .]*?)?\s*(\d+)(?::(\d+))?(?:\s*-\s*(\d+)(?::(\d+))?)?\s*(?:[,]\s*(.*))?$"#
+            let pattern = #"^\s*((?:[1-3]\s*)?\p{L}[\p{L}\p{M} .’'-]*?)?\s*(\d+)(?::(\d+))?(?:\s*-\s*(\d+)(?::(\d+))?)?\s*(?:[,]\s*(.*))?$"#
             guard let rx = try? NSRegularExpression(pattern: pattern),
                   let m = rx.firstMatch(in: part, range: NSRange(part.startIndex..., in: part)) else {
                 throw Problem(message: "I couldn't read \"\(part)\" as a reference. Try \"John 3:16\" or \"Psalm 23\".")
@@ -141,9 +148,15 @@ final class Bible: @unchecked Sendable {
                 guard start >= 1, start <= ch.count else {
                     throw Problem(message: "\(bk.name) \(c) has \(ch.count) verses.")
                 }
-                for v in start...max(start, end) { verses.append(Verse(book: b, chapter: c, verse: v, text: ch[v - 1])) }
+                for v in start...max(start, end) {
+                    guard let text = ch[v - 1] else { continue }
+                    verses.append(Verse(book: b, chapter: c, verse: v, text: text))
+                }
             }
-            out.append(Passage(reference: Self.reference(bk.name, verses), verses: verses))
+            guard !verses.isEmpty else {
+                throw Problem(message: "\(part) has no verse text in \(abbreviation).")
+            }
+            out.append(Passage(reference: reference(bk.name, verses), verses: verses))
             lastBook = b
             lastChapter = verses.last?.chapter
         }
@@ -152,11 +165,11 @@ final class Bible: @unchecked Sendable {
     }
 
     /// "John 3:16", "John 3:16–18", "Psalm 23", "Psalm 23:1–24:2".
-    static func reference(_ book: String, _ verses: [Verse]) -> String {
+    func reference(_ book: String, _ verses: [Verse]) -> String {
         guard let a = verses.first, let z = verses.last else { return book }
         let name = book == "Psalms" && a.chapter == z.chapter ? "Psalm" : book
         if a.chapter == z.chapter {
-            let whole = a.verse == 1 && z.verse == Bible.kjv.books[a.book].chapters[a.chapter - 1].count
+            let whole = a.verse == 1 && z.verse == books[a.book].chapters[a.chapter - 1].count
             if whole { return "\(name) \(a.chapter)" }
             return a.verse == z.verse ? "\(name) \(a.chapter):\(a.verse)" : "\(name) \(a.chapter):\(a.verse)–\(z.verse)"
         }
@@ -173,14 +186,14 @@ final class Bible: @unchecked Sendable {
         var cur: [String] = [], curVerses: [Verse] = []
         func flush() {
             guard !cur.isEmpty else { return }
-            out.append((cur.joined(separator: " "), Self.reference(books[curVerses[0].book].name, curVerses)))
+            out.append((cur.joined(separator: " "), reference(books[curVerses[0].book].name, curVerses)))
             cur = []; curVerses = []
         }
         for v in p.verses {
             let shown = verseNumbers ? "\(v.verse) \(v.text)" : v.text
             if shown.count > maxChars {
                 flush()
-                for piece in Self.split(shown, maxChars) { out.append((piece, Self.reference(books[v.book].name, [v]))) }
+                for piece in Self.split(shown, maxChars) { out.append((piece, reference(books[v.book].name, [v]))) }
                 continue
             }
             if cur.joined(separator: " ").count + shown.count + 1 > maxChars { flush() }
@@ -209,12 +222,14 @@ final class Bible: @unchecked Sendable {
     /// the reference on each slide's label and, for the stage, the whole
     /// passage in the first slide's notes.
     @MainActor
-    func presentation(_ passages: [Passage], name: String? = nil, maxChars: Int = 220, verseNumbers: Bool = false) -> Presentation {
+    func presentation(_ passages: [Passage], name: String? = nil, maxChars: Int = 220, verseNumbers: Bool = false, template: ScriptureTemplate? = nil) -> Presentation {
         var p = Presentation(name: name ?? passages.map(\.reference).joined(separator: "; ") + " (\(abbreviation))", kind: .scripture)
+        p.scriptureTheme = template?.theme
         for passage in passages {
             var g = SlideGroup(name: passage.reference, color: SlideGroup.defaultColor(for: "Scripture"))
             for (i, s) in slides(for: passage, maxChars: maxChars, verseNumbers: verseNumbers).enumerated() {
-                var slide = Slide.text(s.text + "\n" + s.label + " " + abbreviation, label: s.label)
+                var slide = template?.slide(text: s.text, label: s.label, translation: abbreviation)
+                    ?? Slide.text(s.text + "\n" + s.label + " " + abbreviation, label: s.label)
                 if i == 0 { slide.notes = passage.verses.map { "\($0.verse) \($0.text)" }.joined(separator: " ") }
                 g.slides.append(slide)
             }

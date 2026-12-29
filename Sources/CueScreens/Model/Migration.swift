@@ -12,6 +12,7 @@ enum Migration {
     private static let doneKey = "migratedToCueScreens"
 
     static func runOnce() {
+        guard !PreviewRuntime.isActive else { return }
         let env = ProcessInfo.processInfo.environment
         // Test runs point at a throwaway library and must never touch the real one.
         guard env["CUESCREENS_LIBRARY"] == nil else { return }

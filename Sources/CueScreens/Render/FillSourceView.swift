@@ -1,4 +1,6 @@
 import SwiftUI
+import CoreImage
+import QuartzCore
 
 // Object fills: what an object's box shows beyond a color. On a live screen the source plays;
 // in thumbnails and the editor a screen or slide fill draws as a labelled stand-in, so a grid of
@@ -32,6 +34,11 @@ struct FillSourceView: View {
         switch source {
         case .media(let m):
             switch m.kind {
+            case .video where outputFrame != nil:
+                if let pixel = ElementPlayers.shared.feed(m)?.frame(hostTime: CACurrentMediaTime()),
+                   let image = MediaFilter.context.createCGImage(CIImage(cvPixelBuffer: pixel), from: CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(pixel), height: CVPixelBufferGetHeight(pixel))) {
+                    Image(decorative: image, scale: 1).resizable().frame(width: size.width, height: size.height)
+                } else { PlacedMediaView(media: m, size: size, live: false) }
             case .image, .video, .color:
                 PlacedMediaView(media: m, size: size, live: live && outputFrame == nil)
             case .camera, .ndi, .window:

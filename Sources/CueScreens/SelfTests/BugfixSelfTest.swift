@@ -11,6 +11,83 @@ import Network
 /// check as true or false plus "failed" (the names of the false ones), then quits.
 @MainActor
 enum BugfixSelfTest {
+    private static func bibleImport(_ check: (String, Bool) -> Void) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sample = #"{"translation":"Example","abbreviation":"EX","books":[{"name":"Génesis","chapters":[["First","Second"]]}]}"#
+        for bad in [sample.replacingOccurrences(of: "First", with: "  "),
+                    sample.replacingOccurrences(of: #""books""#, with: #""unknown":1,"books""#),
+                    sample.replacingOccurrences(of: #""Second""#, with: "123")] {
+            _ = try? BibleImport.install(Data(bad.utf8), in: root)
+        }
+        check("bible.invalidLeavesNoFiles", !FileManager.default.fileExists(atPath: root.path))
+        do {
+            let numbered = try BibleDownload.numberedText([(1, "First"), (3, "Third")])
+            check("bible.downloadNumbering", numbered == ["First", nil, "Third"] &&
+                  (try? BibleDownload.numberedText([(1, "First"), (1, "Duplicate")])) == nil)
+            let gap = sample.replacingOccurrences(of: "EX", with: "GAP")
+                .replacingOccurrences(of: #""First","Second""#, with: #""First",null,"Third""#)
+            let gapRoot = root.appendingPathComponent("gap")
+            _ = try BibleImport.install(Data(gap.utf8), in: gapRoot)
+            let reloaded = try BibleImport.installed(in: gapRoot)[0]
+            let range = try reloaded.passages("Génesis 1:1-3")[0]
+            check("bible.omittedVerse", (try? reloaded.passages("Génesis 1:2")) == nil &&
+                  range.verses.map(\.verse) == [1, 3] && range.verses.last?.text == "Third" &&
+                  reloaded.slides(for: range, verseNumbers: true).first?.text.contains("3") == true)
+            let data = Data(sample.utf8)
+            let imported = try BibleImport.install(data, in: root)
+            let passages = try imported.passages("Génesis 1:1-2")
+            check("bible.importedReference", passages.first?.reference == "Génesis 1" &&
+                  imported.presentation(passages).name == "Génesis 1 (EX)")
+            let store = Store.shared
+            let live = Live.shared
+            let playlist = store.currentPlaylist?.items.count
+            let selection = UIState.shared.presentationID
+            var layout = ScriptureTemplate.presets[1]
+            layout.name = "Custom reading"
+            layout.citation.size = 48
+            var config = ShowConfig()
+            config.scriptureTemplates = [layout]
+            let encoder = JSONEncoder()
+            let decoder = JSONDecoder()
+            let restored = try decoder.decode(ShowConfig.self, from: encoder.encode(config))
+            check("bible.templatePersistence", restored.scriptureTemplates == [layout])
+            let quick = imported.presentation(passages + passages, template: layout)
+            let copy = try decoder.decode(Presentation.self, from: encoder.encode(quick))
+            let elements = copy.ordered().first?.slide.elements ?? []
+            check("bible.templateLayout", elements.count == 2 && elements.first?.box == layout.theme.textBox &&
+                  elements.last?.box == layout.citationBox && elements.last?.style?.size == 48 &&
+                  elements.last?.text == "Génesis 1 EX" && store.theme(for: copy) == layout.theme)
+            live.showScripture(quick, index: 1)
+            check("bible.quickLive", live.slide?.presentationID == quick.id && live.slide?.index == 1 &&
+                  live.currentSlide != nil && !store.presentations.contains { $0.id == quick.id } &&
+                  store.currentPlaylist?.items.count == playlist && UIState.shared.presentationID == selection)
+            let design = LowerThird.starters[0]
+            let previousDesigns = store.show.lowerThirds
+            store.editShow { $0.lowerThirds.append(design) }
+            let cue = LowerThirdCue(name: "Guest", assignment: SlideLowerThird(
+                designID: design.id, screenID: Defaults.streamID, words: "Guest"))
+            var show = ShowConfig()
+            show.lowerThirdCues = [cue]
+            let decoded = try decoder.decode(ShowConfig.self, from: encoder.encode(show))
+            check("lowerThird.savedCue", decoded.lowerThirdCues == [cue])
+            live.fireLowerThird(cue)
+            check("lowerThird.independent", live.lowerThirds[Defaults.streamID]?.slideID == cue.id &&
+                  live.slide?.index == 1 && live.lowerThirds.count == 1)
+            live.perform(.previous, source: "test")
+            check("lowerThird.survivesAdvance", live.lowerThirds[Defaults.streamID]?.slideID == cue.id)
+            live.clearLowerThird(on: Defaults.streamID)
+            check("lowerThird.clearKeepsSlide", live.slide?.presentationID == quick.id && live.lowerThirds.isEmpty)
+            store.editShow { $0.lowerThirds = previousDesigns }
+            check("bible.quickPrevious", live.slide?.index == 0)
+            live.perform(.clear(.slide), source: "test")
+            check("bible.quickClear", live.slide == nil && store.presentation(quick.id) == nil)
+            let duplicate = try? BibleImport.install(data, in: root)
+            let saved = try BibleImport.installed(in: root)
+            check("bible.reload", duplicate == nil && saved.count == 1 && saved.first?.books.first?.chapters == [["First", "Second"]])
+        } catch { check("bible.install", false) }
+    }
+
     static func runIfAsked() {
         guard let arg = ProcessInfo.processInfo.environment["CUESCREENS_BUGFIXTEST"] else { return }
         let out = arg == "1" ? Store.shared.root.appendingPathComponent("bugfix-report.json").path : arg
@@ -25,17 +102,24 @@ enum BugfixSelfTest {
             httpQuery(check)
             clearMediaKeepsAudio(check)
             lenientDecoding(check)
+            bibleImport(check)
+            await PlanningCenterSelfTest.run(check)
             replaceByName(check)
             storeFailures(check)
             await usageTest1018(check)
             slideMoves(check)
+            await inlineArrangements(check)
             namedFiles(check)
             backupsAndMedia(check)
             libraryLocation(check)
             songsWordsOnly(check)
+            ThemeSelfTest.run(check)
+            ThemeImportSelfTest.run(check)
+            FullThemeSelfTest.run(check)
             canvasHold(check)
             vocalFollower(check)
             renameInPlace(check)
+            ndiNames(check)
             await softLoops(check)
             playheads(check)
             await stillFrames(check)
@@ -74,7 +158,84 @@ enum BugfixSelfTest {
         check("playlistScroll.browsingSkipsCallbacks", destinations == ["latest"])
     }
 
+    private static func inlineArrangements(_ check: (String, Bool) -> Void) async {
+        let verse = SlideGroup(name: "Verse", color: .white, slides: [.text("Example verse")])
+        let chorus = SlideGroup(name: "Chorus", color: .white, slides: [.text("Example chorus")])
+        var p = Presentation(name: "Arrangement regression", kind: .song, groups: [verse, chorus])
+        let source = p.groups
+        let drag = SectionDrag(groupID: verse.id, from: nil)
+        let transferred: SectionDrag? = await withCheckedContinuation { continuation in
+            drag.provider().loadDataRepresentation(forTypeIdentifier: "com.churchfront.cuescreens.section") { data, _ in
+                continuation.resume(returning: data.flatMap { try? JSONDecoder().decode(SectionDrag.self, from: $0) })
+            }
+        }
+        check("arrangement.paletteDragPayload", transferred?.groupID == verse.id && transferred?.from == nil)
+        var empty = p
+        empty.makeArrangement([])
+        let emptyID = empty.arrangementID
+        check("arrangement.emptyPaletteInsert", empty.insertArrangementSection(verse.id, at: 0) &&
+              empty.arrangements.last?.groupIDs == [verse.id] && empty.arrangementID == emptyID)
+        _ = empty.insertArrangementSection(chorus.id, at: 1)
+        _ = empty.insertArrangementSection(verse.id, at: 2)
+        check("arrangement.paletteCanRepeat", empty.arrangements.last?.groupIDs == [verse.id, chorus.id, verse.id] &&
+              empty.groups == source && empty.arrangements.count == 1)
+        check("arrangement.appendFromWritten", p.insertArrangementSection(verse.id, at: 2) &&
+              p.arrangements.first?.groupIDs == [verse.id, chorus.id, verse.id] && p.groups == source)
+        let aid = p.arrangementID
+        check("arrangement.moveRepeatedOccurrence", p.insertArrangementSection(verse.id, from: 2, at: 1) &&
+              p.arrangements.first?.groupIDs == [verse.id, verse.id, chorus.id] && p.arrangementID == aid)
+        check("arrangement.moveToEnd", p.insertArrangementSection(verse.id, from: 0, at: 3) &&
+              p.arrangements.first?.groupIDs == [verse.id, chorus.id, verse.id])
+        let unchanged = p
+        check("arrangement.rejectStaleDrop", !p.insertArrangementSection(chorus.id, from: 0, at: 2) && p == unchanged)
+        check("arrangement.rejectForeignSection", !p.insertArrangementSection(UUID(), at: 0) && p == unchanged)
+        p.removeArrangementSection(at: 2)
+        check("arrangement.removeOnlyOccurrence", p.arrangements.first?.groupIDs == [verse.id, chorus.id] && p.groups == source)
+        p.arrangementID = nil
+        p.removeArrangementSection(at: 0)
+        check("arrangement.removeFromWritten", p.arrangements.count == 2 && p.arrangements.last?.groupIDs == [chorus.id] && p.groups == source)
+        p.makeArrangement([])
+        check("arrangement.uniqueNames", Set(p.arrangements.map(\.name)).count == 3 && p.ordered().isEmpty)
+
+        let store = Store.shared
+        store.update(p)
+        let playlist = Playlist(name: "Arrangement regression", items: [
+            PlaylistItem(kind: .presentation(p.id), arrangementID: aid),
+            PlaylistItem(kind: .presentation(p.id), arrangementID: p.arrangementID)])
+        store.editShow { $0.playlists.append(playlist) }
+        defer {
+            store.editShow { $0.playlists.removeAll { $0.id == playlist.id } }
+            store.delete(p.id)
+        }
+        let binding = store.arrangementBinding(p.id, playlistID: playlist.id, item: 0)
+        check("arrangement.playlistShowsOverride", binding.wrappedValue.arrangementID == aid)
+        binding.wrappedValue.insertArrangementSection(chorus.id, at: 2)
+        check("arrangement.playlistEditsShownOrder", store.presentation(p.id)?.arrangements.first?.groupIDs ==
+              [verse.id, chorus.id, chorus.id] && store.presentation(p.id)?.arrangementID == p.arrangementID &&
+              store.playlist(playlist.id)?.items[1].arrangementID == p.arrangementID)
+        // Bindings follow the item's identity even if its playlist position changes.
+        store.editShow { show in
+            if let i = show.playlists.firstIndex(where: { $0.id == playlist.id }) { show.playlists[i].items.reverse() }
+        }
+        binding.wrappedValue.arrangementID = p.arrangements[1].id
+        check("arrangement.playlistSelectionFollowsItem", store.playlist(playlist.id)?.items[1].arrangementID == p.arrangements[1].id &&
+              store.playlist(playlist.id)?.items[0].arrangementID == p.arrangementID)
+        binding.wrappedValue.arrangementID = nil
+        check("arrangement.playlistAsWritten", binding.wrappedValue.arrangementID == nil && binding.wrappedValue.ordered().count == 2)
+    }
+
     private static func slide(_ s: String) -> Slide { .text(s) }
+
+    private static func ndiNames(_ check: (String, Bool) -> Void) {
+        check("names.applicationName", AppIdentity.name == "Screens")
+        let custom = NDIOutputs.sourceName("MainDisplay", screenName: "Room")
+        check("names.ndiCustom", custom == "MainDisplay")
+        let fallback = NDIOutputs.sourceName("", screenName: "Stage")
+        check("names.ndiFallback", fallback == "Stage")
+        check("names.ndiStatus", NDIOutputs.runningName(custom, alpha: false) == "NDI · MainDisplay")
+        check("names.ndiAlphaStatus", NDIOutputs.runningName(fallback, alpha: true) == "NDI · Stage · alpha")
+        check("names.ndiPreservesCustomName", NDIOutputs.sourceName("Screens · Lower Third", screenName: "Room") == "Screens · Lower Third")
+    }
 
     // Bug 1: the live cue stays on its slide when the presentation changes.
     private static func cuesFollowEdits(_ check: (String, Bool) -> Void) async {
@@ -751,10 +912,11 @@ enum BugfixSelfTest {
         check("sec.aiCantOpenNetwork", !store.show.control.allowRemoteControl && store.show.control.allowedHosts.isEmpty)
         NetAccess.update(store.show.control)
         check("sec.loopbackAlways", NetAccess.allows(host: "127.0.0.1") && NetAccess.allows(host: "::1"))
-        check("sec.remoteOffRefused", !NetAccess.allows(host: "192.168.1.20"))
-        var on = store.show.control; on.allowRemoteControl = true; on.allowedHosts = ["192.168.1.20"]
+        // Documentation-only addresses avoid mistaking this Mac's LAN address for a remote peer.
+        check("sec.remoteOffRefused", !NetAccess.allows(host: "192.0.2.20"))
+        var on = store.show.control; on.allowRemoteControl = true; on.allowedHosts = ["192.0.2.20"]
         NetAccess.update(on)
-        check("sec.allowListed", NetAccess.allows(host: "::ffff:192.168.1.20") && !NetAccess.allows(host: "192.168.1.21"))
+        check("sec.allowListed", NetAccess.allows(host: "::ffff:192.0.2.20") && !NetAccess.allows(host: "192.0.2.21"))
         check("sec.networkNoWindow", !TextCommand.run("window Finder", source: "TCP") && !TextCommand.run("camera", source: "HTTP"))
         // UDP sync can't act on the screens; its sender's address can be faked.
         let beforeUDP = Live.shared.stageMessage
@@ -776,7 +938,6 @@ enum BugfixSelfTest {
         check("sec.guessResetOnSuccess", !PasswordGuard.isLockedOut("192.168.1.32"))
         PasswordGuard.reset()
         check("sec.remoteNoLocalStorage", !RemotePage.html.contains("localStorage.setItem"))
-        check("names.ndiPrefix", NDIOutputs.prefix == "Churchfront Screens ")
         check("names.remoteTitle", RemotePage.html.contains("<title>\(AppIdentity.name) Remote</title>"))
         await releaseReviewGuards(check)
         store.editShow { $0.control = keep }

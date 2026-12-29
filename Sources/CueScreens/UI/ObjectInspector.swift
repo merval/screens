@@ -219,6 +219,8 @@ struct ObjectInspector: View {
                 VStack(alignment: .leading, spacing: 14) { mainColumn; buildColumn }
             }
         }
+        .onChange(of: element.shape) { _, _ in element.graphic?.path = nil }
+        .onChange(of: element.fill) { _, _ in element.graphic?.gradient = nil }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 8).fill(Brand.panel))
     }

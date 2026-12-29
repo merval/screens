@@ -20,14 +20,15 @@ struct CompositeOverlay: View {
 
     var body: some View {
         let screen = store.show.screens.first { $0.id == screenID }
+        let graphic = SlideLowerThirdOutput.take(screenID: screenID)
         if screen?.role == .stage {
-            OverlayStage(layoutID: store.stageLayoutID(for: screen))
+            OverlayStage(layoutID: store.stageLayoutID(for: screen)).overlay { graphic.view }
         } else {
-            audience
+            audience(graphic: graphic)
         }
     }
 
-    private var audience: some View {
+    private func audience(graphic: SlideLowerThirdOutput) -> some View {
         let look = store.liveLook(for: screenID)
         return ZStack(alignment: .topLeading) {
             Color.clear
@@ -49,6 +50,7 @@ struct CompositeOverlay: View {
                let p = live.presentation(for: live.announcement) {
                 OverlaySlideCanvas(slide: ps.slide, theme: store.theme(for: p), videosBehind: !includeMedia)
             }
+            graphic.view
             if look.layers.contains(.props) {
                 ForEach(store.show.props.filter { live.props.contains($0.id) }) { prop in
                     ZStack(alignment: .topLeading) {
@@ -84,6 +86,7 @@ struct OverlaySnapshot: Equatable {
     var leaving: ShownSlide?
     var leftAt: Date?
     var announcement: ShownSlide?
+    var slideGraphic = SlideLowerThirdOutput()
     var props: [Prop] = []
     var message: SlideElement?
     var defaultTheme: Theme
@@ -96,27 +99,41 @@ struct OverlaySnapshot: Equatable {
 
     /// The live feeds its objects fill with, for the output to hold while it shows them.
     @MainActor var feeds: [MediaRef] {
-        FillFeeds.sources([slide, announcement].compactMap { $0 }.flatMap(\.slide.elements) + props.flatMap(\.elements))
+        FillFeeds.sources([slide, announcement].compactMap { $0 }.flatMap { $0.theme.elements(for: $0.slide) } + props.flatMap(\.elements))
     }
 
-    var isEmpty: Bool { slide == nil && announcement == nil && props.isEmpty && message == nil && pattern == nil }
+    var videoFills: [(MediaRef, CGSize)] {
+        [slide, announcement].compactMap { $0 }.flatMap { s in
+            s.theme.elements(for: s.slide).compactMap { e -> (MediaRef, CGSize)? in
+                guard case .media(let media)? = e.source, media.kind == .video else { return nil }
+                return (media, CGSize(width: e.box.w, height: e.box.h))
+            }
+        }
+    }
+
+    var isEmpty: Bool { slide == nil && slideGraphic.current == nil && slideGraphic.leaving == nil && announcement == nil && props.isEmpty && message == nil && pattern == nil }
 
     /// Words that change on their own once a second: a clock or timer token.
     @MainActor var ticks: Bool {
-        let texts = [slide, announcement].compactMap { $0 }.flatMap { $0.slide.elements.map(\.text) }
-            + props.flatMap { $0.elements.map(\.text) } + [message?.text ?? ""]
+        let texts = [slide, announcement].compactMap { $0 }.flatMap { $0.theme.elements(for: $0.slide).map(\.text) }
+            + props.flatMap { $0.elements.map(\.text) } + [message?.text ?? "", slideGraphic.current?.assignment.words ?? ""]
         return texts.contains { TextTokens.ticks($0) }
     }
 
     /// When words on it stop moving: nil when nothing builds, distantFuture for a continued motion.
     var movingUntil: Date? {
-        var until: Date? = nil
+        var until = slideGraphic.movingUntil
         if let s = slide, let lt = s.lowerThird, let start = s.start {
-            until = start.addingTimeInterval(lt.inLength + 0.05)
+            until = max(until ?? .distantPast, start.addingTimeInterval(lt.inLength + 0.05))
         }
         for s in [slide, announcement].compactMap({ $0 }) where s.lowerThird == nil {
             guard let start = s.start else { continue }
-            for e in s.slide.elements where e.kind == .text {
+            for e in s.theme.elements(for: s.slide) {
+                if let build = e.graphic?.animation {
+                    until = max(until ?? .distantPast, start.addingTimeInterval(build.delay + build.duration + 0.05))
+                }
+                if case .media(let media)? = e.source, media.kind == .video || media.url.pathExtension.lowercased() == "json" { until = .distantFuture }
+                guard e.kind == .text else { continue }
                 guard let a = e.textStyle(s.theme.text).animation else { continue }
                 let shown = e.textStyle(s.theme.text).cased(e.text)
                 var end = a.motion != .none ? Date.distantFuture : start.addingTimeInterval(a.buildLength(units: a.estimatedUnits(shown)) + 0.05)
@@ -126,14 +143,14 @@ struct OverlaySnapshot: Equatable {
         }
         if let l = leaving, let at = leftAt { until = max(until ?? .distantPast, at.addingTimeInterval(l.outLength + 0.05)) }
         // Live fills (a camera, NDI, a window, another screen) keep moving.
-        let all = [slide, announcement].compactMap { $0 }.flatMap(\.slide.elements) + props.flatMap(\.elements)
+        let all = [slide, announcement].compactMap { $0 }.flatMap { $0.theme.elements(for: $0.slide) } + props.flatMap(\.elements)
         if all.contains(where: { e in
             guard let src = e.source else { return false }
             if case .media(let m) = src { return FillFeeds.isFeed(m) }
             return true
         }) { until = .distantFuture }
         // Scrolling words never stop.
-        let scrolls = [slide, announcement].compactMap { $0 }.contains { s in s.slide.elements.contains { $0.textStyle(s.theme.text).scroll != nil } }
+        let scrolls = [slide, announcement].compactMap { $0 }.contains { s in s.theme.elements(for: s.slide).contains { $0.textStyle(s.theme.text).scroll != nil } }
             || props.contains { $0.elements.contains { $0.style?.scroll != nil } }
         if scrolls { until = .distantFuture }
         return until
@@ -143,6 +160,7 @@ struct OverlaySnapshot: Equatable {
         let live = Live.shared, store = Store.shared
         let look = store.liveLook(for: screenID)
         var s = OverlaySnapshot(defaultTheme: store.defaultTheme)
+        s.slideGraphic = SlideLowerThirdOutput.take(screenID: screenID)
         s.pattern = TestPatterns.shared.active[screenID]
         s.screenName = store.show.screens.first { $0.id == screenID }?.name ?? ""
         // What the media layer shows, as ScreenComposite works it out: a screen on a canvas shows the canvas's media.
@@ -196,6 +214,7 @@ struct SnapshotOverlay: View {
                 LowerThirdView(design: lt, words: s.slide.plainText).environment(\.buildStart, s.start)
             } else if let s = snapshot.slide { OverlaySlideCanvas(slide: s.slide, theme: s.theme, videosBehind: true, themeBackground: snapshot.themeBackground).environment(\.buildStart, s.start).environment(\.buildClicks, s.clicks) }
             if let s = snapshot.announcement { OverlaySlideCanvas(slide: s.slide, theme: s.theme, videosBehind: true, themeBackground: snapshot.themeBackground).environment(\.buildStart, s.start) }
+            snapshot.slideGraphic.view
             ForEach(snapshot.props) { prop in
                 ZStack(alignment: .topLeading) {
                     ForEach(prop.elements) { e in ElementView(element: e, theme: snapshot.defaultTheme, useThemeBox: false, live: true) }
@@ -225,7 +244,7 @@ struct OverlaySlideCanvas: View {
                 if let m = theme.media { OverlayMediaView(media: m) }
             }
             if let bg = slide.background { bg.color }
-            ForEach(slide.elements.filter { !(videosBehind && $0.kind == .media && $0.media?.kind == .video) }) { e in
+            ForEach(theme.elements(for: slide).filter { !(videosBehind && $0.kind == .media && $0.media?.kind == .video) }) { e in
                 ElementView(element: e, theme: theme, live: true)   // live: object fills show their source
             }
         }

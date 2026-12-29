@@ -1,6 +1,41 @@
 import AppKit
 import SwiftUI
 
+// MARK: Content boundaries
+
+extension View {
+    /// Keep controls inside the safe area supplied by the host window or presentation.
+    /// A nonzero inset also stops native split views from extending beneath window chrome.
+    /// This is an edge separator; macOS still determines the title bar's actual height.
+    func screensContentArea() -> some View {
+        padding(1)
+    }
+
+    func screensSheet<Content: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil,
+                                     @ViewBuilder content: @escaping () -> Content) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().screensContentArea() }
+    }
+
+    func screensSheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+                                                         @ViewBuilder content: @escaping (Item) -> Content) -> some View {
+        sheet(item: item, onDismiss: onDismiss) { content($0).screensContentArea() }
+    }
+
+    func screensPopover<Content: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
+                                       arrowEdge: Edge = .top, @ViewBuilder content: @escaping () -> Content) -> some View {
+        popover(isPresented: isPresented, attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge) {
+            content().screensContentArea()
+        }
+    }
+
+    func screensPopover<Item: Identifiable, Content: View>(item: Binding<Item?>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
+                                                           arrowEdge: Edge = .top, @ViewBuilder content: @escaping (Item) -> Content) -> some View {
+        popover(item: item, attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge) {
+            content($0).screensContentArea()
+        }
+    }
+}
+
 // The Mac's own habits, in every window, so the usual Mac shortcuts and commands work: a title bar that zooms on a double click, and an Edit menu whose Undo, Cut, Copy, Paste,
 // Delete, Select All and Find reach whatever the operator is working in.
 

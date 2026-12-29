@@ -79,6 +79,20 @@ enum DesignSelfTest {
             r["stage"] = "no stage screen in this library"
         }
 
+        // Inspector fields can outlive the selected item while SwiftUI removes the inspector.
+        let first = StageItem(kind: .clock, box: .safe, size: 72)
+        let second = StageItem(kind: .timer, box: .safe, size: 48)
+        var stageLayout = StageLayout(name: "Inspector test", items: [first, second])
+        let layoutBinding = Binding(get: { stageLayout }, set: { stageLayout = $0 })
+        let field = StageLayoutEditor.itemBinding(for: first, in: layoutBinding).size
+        stageLayout.items.swapAt(0, 1)
+        field.wrappedValue = 90
+        r["stage_inspector_follows_item_after_reorder"] = stageLayout.items.map(\.size) == [48, 90]
+        stageLayout.items.removeLast()
+        let valueAfterDelete = field.wrappedValue
+        field.wrappedValue = 110
+        r["stage_inspector_binding_survives_delete"] = valueAfterDelete == first.size && stageLayout.items == [second]
+
         // Pictures.
         func capture(_ view: some View, _ size: CGSize, _ name: String) async {
             let w = NSWindow(contentRect: NSRect(origin: CGPoint(x: 60, y: 60), size: size), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
@@ -111,6 +125,14 @@ enum DesignSelfTest {
         await capture(DesignView(), CGSize(width: 1320, height: 860), "5-design-look")
         d.pick = .stage(store.show.stageLayouts.first?.id)
         await capture(DesignView(), CGSize(width: 1320, height: 860), "6-design-stage")
+
+        // Theme discovery and application are visible at laptop widths as well as in the chooser.
+        var sample = Presentation(name: "Theme preview", groups: [SlideGroup(name: "Verse", color: .white, slides: [.text("Morning light\nA new day")])])
+        sample.groups[0].slides[0].elements[0].style = TextStyle()
+        store.update(sample)
+        await capture(ThemeChooser(presentation: store.binding(sample.id), close: {}), CGSize(width: 600, height: 680), "7-theme-chooser")
+        await capture(EditorView(presentationID: sample.id), CGSize(width: 1120, height: 760), "8-editor-theme")
+        store.delete(sample.id)
 
         // Back as found: this test shares Show mode's preference with the real app.
         store.editShow { $0.showProfile = savedProfile }

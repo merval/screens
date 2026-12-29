@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct Sidebar: View {
     @Bindable var ui = UIState.shared
+    @State private var planningImport = false
     @FocusState private var searchFocused: Bool
     var store = Store.shared
     var live = Live.shared
@@ -16,18 +17,25 @@ struct Sidebar: View {
                 .background(Signal.surfaceHeader)
             GateChips(gates: [.serviceTab, .libraryTab])
 
+            if ui.sidebar == .playlists && ui.gate(.editPlaylist) == .open && ui.gate(.editLibrary) == .open {
+                Button("Import from Planning Center…") { planningImport = true }
+                    .help("Choose a Planning Center service type and upcoming plan")
+                    .padding(10)
+            }
             // The CueStack panel shares the column, below a switch.
             if ui.cueStackPanel {
                 VSplitView {
                     content.frame(minHeight: 150)
                     CueStackPanel().frame(minHeight: 240, idealHeight: 460)
                 }
+                .screensContentArea()
             } else {
                 content
                 CueStackBar()
             }
         }
         .background(Brand.panel)
+        .screensSheet(isPresented: $planningImport) { PlanningCenterImport() }
         .alert("Rename playlist", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $renameText)
             Button("Rename") {
@@ -519,11 +527,14 @@ struct Sidebar: View {
                         tapItem(pl, i, pl.items[i])
                     })) {
                     ForEach(Array(pl.items.enumerated()), id: \.element.id) { i, item in
-                        // Every item numbered, headers too.
-                        // No numbers; sections as a coloured dot and caps, items with a type icon.
+                        // Headers divide the service into colored sections; items retain their type icons.
                         playlistRow(pl, i, item)
-                        .padding(.top, item.isHeader ? 8 : 0)
-                        .listRowBackground(isLive(pl, i) ? RoundedRectangle(cornerRadius: Signal.rSM).fill(Signal.program.opacity(0.16)).padding(.horizontal, 6) : nil)
+                        .padding(.top, item.isHeader ? 4 : 0)
+                        // The band spans the pane; item indentation belongs to the item rows only.
+                        .listRowInsets(EdgeInsets(top: 2, leading: item.isHeader ? 0 : 16,
+                                                  bottom: 2, trailing: item.isHeader ? 0 : 12))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(playlistRowBackground(pl, i, item))
                             .tag(item.id)
                             .contextMenu {
                                 if case .header = item.kind {
@@ -541,7 +552,7 @@ struct Sidebar: View {
                                             }
                                         } label: { Label("Custom color…", systemImage: "paintpalette") }
                                         Button { editItem(item.id) { $0.color = nil } } label: {
-                                            Label { Text("No color") } icon: { Image(nsImage: ColorSwatch.image(nil)) }
+                                            Label { Text("Default color") } icon: { Image(nsImage: ColorSwatch.image(HeaderColors.fallback)) }
                                         }
                                     }
                                     Divider()
@@ -552,8 +563,9 @@ struct Sidebar: View {
                     }
                     .onMove { from, to in editPlaylist { $0.items.move(fromOffsets: from, toOffset: to) } }
                 }
-                .listStyle(.sidebar)
+                .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .contentMargins(.horizontal, 0, for: .scrollContent)
                 .contentMargins(.top, 8, for: .scrollContent)
                 .showGate(.editPlaylist, disables: false)
                 .dropDestination(for: String.self) { strings, _ in
@@ -589,6 +601,15 @@ struct Sidebar: View {
         editPlaylist { pl in if let j = pl.items.firstIndex(where: { $0.id == id }) { body(&pl.items[j]) } }
     }
 
+    @ViewBuilder private func playlistRowBackground(_ pl: Playlist, _ i: Int, _ item: PlaylistItem) -> some View {
+        if item.isHeader {
+            // A native row background reaches past the table cell's built-in side gutters.
+            PlaylistHeaderBackground(color: item.color).padding(.top, 6).padding(.bottom, 2)
+        } else if isLive(pl, i) {
+            RoundedRectangle(cornerRadius: Signal.rSM).fill(Signal.program.opacity(0.16)).padding(.horizontal, 6)
+        }
+    }
+
     private func tapItem(_ pl: Playlist, _ i: Int, _ item: PlaylistItem) {
         if !item.isPlaceholder { ui.playlistScroll = item.id }   // placeholders aren't in the slide area
         switch item.kind {
@@ -602,7 +623,7 @@ struct Sidebar: View {
         switch item.kind {
         case .header(let name):
             // A colored band; right-click to change the color.
-            HeaderBand(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .header(v) } }), color: item.color)
+            HeaderBand(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .header(v) } }), color: item.color, showsBackground: false)
         case .placeholder(let name):
             PlaceholderRow(name: Binding(get: { name }, set: { v in editItem(item.id) { $0.kind = .placeholder(v) } })) { ids in
                 // A presentation dropped on a placeholder takes its place.
@@ -632,7 +653,7 @@ struct Sidebar: View {
         case .media(let m):
             HStack(spacing: 9) {
                 Image(systemName: m.kind == .audio ? "speaker.wave.2" : "film").font(.system(size: 12)).foregroundStyle(Signal.inkSubtle).frame(width: 16)
-                Text(m.name).font(Signal.sans(13)).lineLimit(1)
+                Text(item.displayTitle(fallback: m.name)).help(m.name).font(Signal.sans(13)).lineLimit(1)
             }
         }
     }
@@ -827,12 +848,40 @@ enum ColorSwatch {
     }
 }
 
+/// Shared by the service list and slide area. Missing colors use the same default,
+/// so older playlists and imported headers gain a visible section bar without rewriting them.
+struct PlaylistHeaderBar: ViewModifier {
+    var color: RGBA?
+    var showsBackground = true
+
+    func body(content: Content) -> some View {
+        content
+            .font(Signal.sans(11, .semibold))
+            .foregroundStyle(Signal.ink)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+            .background { if showsBackground { PlaylistHeaderBackground(color: color) } }
+    }
+}
+
+struct PlaylistHeaderBackground: View {
+    var color: RGBA?
+
+    var body: some View {
+        let fill = color ?? HeaderColors.fallback
+        fill.color.opacity(0.12)
+            .overlay(alignment: .leading) { Rectangle().fill(fill.color).frame(width: 2) }
+            .clipShape(RoundedRectangle(cornerRadius: 2))
+    }
+}
+
 /// A playlist header: its name on a colored band. Plain text, so it sizes to
 /// the letters (a text field in the list kept a fixed height and cut off
 /// letters below the line); double-click to rename it.
 struct HeaderBand: View {
     @Binding var name: String
     var color: RGBA?
+    var showsBackground = true
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -850,10 +899,7 @@ struct HeaderBand: View {
                 Text(name.isEmpty ? "Header" : name).lineLimit(1)
             }
         }
-        .font(Signal.sans(10, .bold)).tracking(0.8).textCase(.uppercase).foregroundStyle(Signal.inkMuted)
-        .padding(.leading, 14).padding(.vertical, 3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .leading) { Circle().fill(color?.color ?? Signal.inkSubtle).frame(width: 6, height: 6) }   // a dot, not a band
+        .modifier(PlaylistHeaderBar(color: color, showsBackground: showsBackground))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { draft = name; editing = true }
         .help("Double-click to rename. Right-click for the header color.")

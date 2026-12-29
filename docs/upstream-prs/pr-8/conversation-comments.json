@@ -1,0 +1,48 @@
+[
+  {
+    "url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/comments/7363935747",
+    "html_url": "https://github.com/Churchfront/churchfront-screens/pull/8#issuecomment-7363935747",
+    "issue_url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/8",
+    "id": 7363935747,
+    "node_id": "IC_kwDOWCHQ-c8AAAABtuy-Aw",
+    "user": {
+      "login": "santymrk2",
+      "id": 69694846,
+      "node_id": "MDQ6VXNlcjY5Njk0ODQ2",
+      "avatar_url": "https://avatars.githubusercontent.com/u/69694846?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/santymrk2",
+      "html_url": "https://github.com/santymrk2",
+      "followers_url": "https://api.github.com/users/santymrk2/followers",
+      "following_url": "https://api.github.com/users/santymrk2/following{/other_user}",
+      "gists_url": "https://api.github.com/users/santymrk2/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/santymrk2/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/santymrk2/subscriptions",
+      "organizations_url": "https://api.github.com/users/santymrk2/orgs",
+      "repos_url": "https://api.github.com/users/santymrk2/repos",
+      "events_url": "https://api.github.com/users/santymrk2/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/santymrk2/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "created_at": "2026-12-03T01:05:18Z",
+    "updated_at": "2026-12-03T01:05:18Z",
+    "body": "### Test run\n\nRan the BUGFIX suite locally (macOS 27.2, Swift 6.4, `Tools/dev/run_selftests.sh`):\n\n- with this fix (all open fix PRs merged together): **222 of 222 passed**, `timerFormat.huge`, `timerFormat.notANumber`, `timerFormat.usual` true\n- with `Live.swift` put back to `main`: **the app traps in `Live.format(seconds:)`** during the check, so no report is written.",
+    "author_association": "NONE",
+    "reactions": {
+      "url": "https://api.github.com/repos/Churchfront/churchfront-screens/issues/comments/7363935747/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "performed_via_github_app": null,
+    "minimized": null
+  }
+]

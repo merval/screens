@@ -12,19 +12,22 @@ struct ScreenSetupView: View {
     @State private var showHidden = false
     @State private var keyHelp = false
     @Environment(\.embeddedPage) private var embedded
+    @Environment(\.settingsPageHosted) private var hosted
 
     // Video Outputs: what's going where first, then each screen in the order it sits in the
     // room, then the canvases, then the hardware (displays and Blackmagic connectors) at the bottom.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if !embedded { header }
+                if !embedded && !hosted { header }
                 statusNotice
                 screenList
                 canvasList
                 devices
             }
-            .padding(embedded ? 20 : 32)
+            .padding(.horizontal, embedded ? 20 : 32)
+            .padding(.bottom, embedded ? 20 : 32)
+            .padding(.top, hosted ? 0 : (embedded ? 20 : 32))
             .frame(maxWidth: 980, alignment: .leading)
         }
         .background(Signal.bg)
@@ -38,38 +41,7 @@ struct ScreenSetupView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 4) {
-                Caps("System", color: Signal.accent)
-                Text("VIDEO OUTPUTS").font(Signal.title).tracking(-0.28)
-            }
-            Spacer()
-            PillButton(title: "Identify displays", height: Signal.controlMD) { OutputWindows.shared.identify() }
-            Menu {
-                ForEach(store.show.screens.filter(\.enabled)) { sc in
-                    Menu(sc.name) {
-                        ForEach(TestPatterns.Kind.allCases, id: \.self) { k in
-                            Button { TestPatterns.shared.set(sc.id, k) } label: {
-                                if TestPatterns.shared.active[sc.id] == k { Label(k.title, systemImage: "checkmark") } else { Text(k.title) }
-                            }
-                        }
-                        Divider()
-                        Button("Off") { TestPatterns.shared.set(sc.id, nil) }
-                    }
-                }
-                Divider()
-                Button("All screens: grid") { for sc in store.show.screens where sc.enabled && sc.role == .audience { TestPatterns.shared.set(sc.id, .grid) } }
-                Button("All off") { TestPatterns.shared.clear() }.disabled(TestPatterns.shared.active.isEmpty)
-            } label: {
-                Text(TestPatterns.shared.active.isEmpty ? "Test patterns" : "Test patterns (\(TestPatterns.shared.active.count) on)")
-            }
-            .fixedSize()
-            .help("A grid, color bars, a gray ramp or the screen's name on a screen, over everything it shows, to line up projectors and walls")
-            SignalSwitch(label: "Outputs", isOn: Binding(get: { live.showScreens }, set: { v in
-                live.showScreens = v
-                OutputWindows.shared.sync()
-            }))
-        }
+        SettingsPageHeader(page: .video) { ScreenSetupControls() }
     }
 
     private var presentationScreens: [ScreenConfig] { store.show.screens.filter { $0.role == .audience && $0.enabled } }
@@ -90,7 +62,7 @@ struct ScreenSetupView: View {
                     HStack(spacing: 10) {
                         Circle().fill(deckLinkProblem(s) ? Signal.warning : Signal.success).frame(width: 7, height: 7)
                         Text(s.name).font(Signal.sans(13, .semibold)).frame(width: 150, alignment: .leading).lineLimit(1)
-                        Text(outputLabel(s.output)).font(Signal.mono(12)).foregroundStyle(Signal.inkMuted).lineLimit(1)
+                        Text(outputLabel(s.output, screenName: s.name)).font(Signal.mono(12)).foregroundStyle(Signal.inkMuted).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                 }
@@ -293,7 +265,7 @@ struct ScreenSetupView: View {
                     Image(systemName: "questionmark.circle").foregroundStyle(Signal.inkSubtle)
                 }
                 .buttonStyle(.plain).help("Lower thirds into a switcher")
-                .popover(isPresented: $keyHelp, arrowEdge: .bottom) {
+                .screensPopover(isPresented: $keyHelp, arrowEdge: .bottom) {
                     Text("Lower thirds into a switcher: give the screen a look with only the slide and overlay layers and a lower third theme, then send it as fill and key. A card with a keyer (Fill + key) puts fill on its first connector and key on its second, frame locked. Without one, send the fill to one output and the key to the next. On an ATEM, use a luma key with Pre Multiplied on.")
                         .font(Signal.bodySm).frame(width: 360).fixedSize(horizontal: false, vertical: true).padding(14)
                 }
@@ -451,7 +423,7 @@ struct ScreenSetupView: View {
         OutputWindows.shared.sync()
     }
 
-    func outputLabel(_ t: OutputTarget) -> String {
+    func outputLabel(_ t: OutputTarget, screenName: String) -> String {
         switch t {
         case .none: "nothing"
         case .window: "a window on this Mac"
@@ -460,7 +432,7 @@ struct ScreenSetupView: View {
             (deckLink.devices.first { $0.index == i }?.name ?? "Blackmagic \(i + 1)") + " \(mode)" + (key ? ", fill and key" : "")
         case .decklinkFillKey(let f, let k, let mode):
             "fill on \(deckLink.name(f)), key on \(deckLink.name(k)) \(mode)"
-        case .ndi(let name, let alpha): "NDI as \"\(NDIOutputs.prefix)\(name)\"" + (alpha ? " with alpha" : "")
+        case .ndi(let name, let alpha): "NDI as \"\(NDIOutputs.sourceName(name, screenName: screenName))\"" + (alpha ? " with alpha" : "")
         case .decklinkGroup(let t): t.map { deckLink.name($0.device) }.joined(separator: " + ")
         }
     }
@@ -557,7 +529,7 @@ struct ScreenRow: View {
                         Text("NDI NAME").font(Signal.label).tracking(12 * 0.09).foregroundStyle(Signal.inkMuted).frame(width: 70, alignment: .leading)
                         TextField("", text: Binding(get: { n }, set: { screen.output = .ndi(name: $0, alpha: a) })).frame(width: 180)
                         Toggle("Alpha", isOn: Binding(get: { a }, set: { screen.output = .ndi(name: n, alpha: $0) })).toggleStyle(.checkbox)
-                        Text(NDIFeed.runtime == nil ? "NDI isn't installed on this Mac" : "Appears as \"\(NDIOutputs.prefix)\(n)\"")
+                        Text(NDIFeed.runtime == nil ? "NDI isn't installed on this Mac" : "Appears as \"\(NDIOutputs.sourceName(n, screenName: screen.name))\"")
                             .font(Signal.mono(11)).foregroundStyle(Signal.inkSubtle)
                         // NDI's license asks for a link to ndi.video wherever NDI is offered.
                         Link("NDI® at ndi.video", destination: URL(string: "https://ndi.video")!)
@@ -842,6 +814,41 @@ struct OutputGroupEditor: View {
             if let status = deckLink.running[screen.id] {
                 Text(status).font(Signal.mono(11)).foregroundStyle(Signal.inkSubtle).padding(.leading, 78)
             }
+        }
+    }
+}
+
+/// The Video page uses the same actions in Settings and the standalone setup window.
+struct ScreenSetupControls: View {
+    var store = Store.shared
+    var live = Live.shared
+    var body: some View {
+        HStack {
+            PillButton(title: "Identify displays", height: Signal.controlMD) { OutputWindows.shared.identify() }
+            Menu {
+                ForEach(store.show.screens.filter(\.enabled)) { sc in
+                    Menu(sc.name) {
+                        ForEach(TestPatterns.Kind.allCases, id: \.self) { k in
+                            Button { TestPatterns.shared.set(sc.id, k) } label: {
+                                if TestPatterns.shared.active[sc.id] == k { Label(k.title, systemImage: "checkmark") } else { Text(k.title) }
+                            }
+                        }
+                        Divider()
+                        Button("Off") { TestPatterns.shared.set(sc.id, nil) }
+                    }
+                }
+                Divider()
+                Button("All screens: grid") { for sc in store.show.screens where sc.enabled && sc.role == .audience { TestPatterns.shared.set(sc.id, .grid) } }
+                Button("All off") { TestPatterns.shared.clear() }.disabled(TestPatterns.shared.active.isEmpty)
+            } label: {
+                Text(TestPatterns.shared.active.isEmpty ? "Test patterns" : "Test patterns (\(TestPatterns.shared.active.count) on)")
+            }
+            .fixedSize()
+            .help("A grid, color bars, a gray ramp or the screen's name on a screen, over everything it shows, to line up projectors and walls")
+            SignalSwitch(label: "Outputs", isOn: Binding(get: { live.showScreens }, set: { v in
+                live.showScreens = v
+                OutputWindows.shared.sync()
+            }))
         }
     }
 }

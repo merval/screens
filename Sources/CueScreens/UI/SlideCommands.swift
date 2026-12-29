@@ -184,7 +184,7 @@ struct SlideActionBadges: View {
             }
             .buttonStyle(.plain)
             .hoverSteps("When this slide goes live", by: slide.cuesBy) { slide.actions }
-            .popover(isPresented: $open, arrowEdge: .bottom) {
+            .screensPopover(isPresented: $open, arrowEdge: .bottom) {
                 SlideActionsList(presentationID: presentationID, slideID: slide.id).padding(12).frame(width: 300)
             }
         }

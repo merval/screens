@@ -101,7 +101,7 @@ struct SyncTool: View {
                     .help("Listen to the song's vocal stems or recording once, and time every slide to where it's sung")
                 if songID != nil {
                     PillButton(title: "Adjust timing…", quiet: true) { adjusting = true }
-                        .sheet(isPresented: $adjusting) { if let id = songID { TimingEditor(presentationID: id) } }
+                        .screensSheet(isPresented: $adjusting) { if let id = songID { TimingEditor(presentationID: id) } }
                 }
                 if sync.timedSlides > 0 {
                     PillButton(title: "Clear timing", quiet: true) { sync.clearTiming() }
