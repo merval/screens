@@ -96,6 +96,7 @@ enum BugfixSelfTest {
             var r: [String: Any] = [:]
             func check(_ name: String, _ ok: Bool) { r[name] = ok }
             await cuesFollowEdits(check)
+            await playlistScrollNavigation(check)
             await playlistReorder(check)
             await clearStopsRuns(check)
             httpQuery(check)
@@ -132,6 +133,29 @@ enum BugfixSelfTest {
             }
             NSApp.terminate(nil)
         }
+    }
+
+    private static func playlistScrollNavigation(_ check: (String, Bool) -> Void) async {
+        let navigation = PlaylistScrollNavigation()
+        var destinations: [String] = []
+        let first = navigation.begin()
+        navigation.schedule(after: 0, request: first) { destinations.append("old row") }
+        navigation.schedule(after: 0, request: first) { destinations.append("old live cell") }
+        let latest = navigation.begin()
+        check("playlistScroll.latestRequestWins", !navigation.isCurrent(first) && navigation.isCurrent(latest))
+        navigation.schedule(after: 0, request: latest) { destinations.append("latest") }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        check("playlistScroll.staleCallbacksSkipped", destinations == ["latest"])
+        navigation.schedule(after: 0, request: latest) { destinations.append("after browsing") }
+        // Browsing does not need to change the live cue to stop its pending passes.
+        navigation.invalidate()
+        check("playlistScroll.operatorInputCancels", !navigation.isCurrent(latest))
+        let reopened = navigation.begin()
+        check("playlistScroll.newNavigationResumes", navigation.isCurrent(reopened) && !navigation.isCurrent(first))
+        navigation.invalidate()
+        check("playlistScroll.disappearanceCancels", !navigation.isCurrent(reopened))
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        check("playlistScroll.browsingSkipsCallbacks", destinations == ["latest"])
     }
 
     private static func inlineArrangements(_ check: (String, Bool) -> Void) async {

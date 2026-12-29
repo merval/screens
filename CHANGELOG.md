@@ -35,6 +35,7 @@
 - Add visible theme choosers with lyric previews, create/edit shortcuts, a default song theme control, and explicit choices to keep custom formatting or apply the theme to all lyrics.
 - Assign an animated speaker lower third to a slide and an output screen, with manual Take and Clear and optional auto-clear.
 ### Fixed
+- Cancel outdated playlist scroll retries when navigating, interacting with the playlist, or leaving the view.
 - Stop repeated Planning Center keychain prompts during view updates and paginated imports. Check saved-credential presence without prompting, reuse credentials in memory for the app session, and retry denied access only from Settings' Test action.
 - Keep the release signing identity when app packaging refreshes the bundled connector.
 - Restore Screens as the app display name, including macOS metadata and the bundled connector.
