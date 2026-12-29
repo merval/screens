@@ -22,7 +22,7 @@ struct ThemePicker: View {
         .buttonStyle(.plain)
         .help("Choose, preview, create or edit a theme")
         .accessibilityLabel("Theme: \(store.baseTheme(for: presentation).name)")
-        .popover(isPresented: $open) {
+        .screensPopover(isPresented: $open) {
             ThemeChooser(presentation: $presentation, beforeApply: beforeApply, close: { open = false })
         }
     }
@@ -47,7 +47,7 @@ struct ThemeChooser: View {
     private var canEditLibrary: Bool { ui.gate(.editLibrary) == .open && !Store.readOnly }
     private var preview: Presentation {
         var p = presentation
-        p.applyTheme(selected, formatting: formatting)
+        p.applyTheme(selected, formatting: formatting, fullLayout: theme.layout != nil)
         return p
     }
     private var previewSlide: Slide {
@@ -87,6 +87,8 @@ struct ThemeChooser: View {
                             editing = ThemeEditTarget(id: theme.id)
                         }.disabled(!canEditLibrary)
                     }
+                    ThemeImportButton { themes in selected = themes.first?.id }
+                        .disabled(!canEditLibrary)
                     Text("Editing a theme updates every presentation using it.")
                         .font(Signal.bodySm).foregroundStyle(Signal.inkSubtle)
                 }
@@ -117,7 +119,7 @@ struct ThemeChooser: View {
                     guard canEdit, selected == nil || store.theme(selected) != nil else { return }
                     beforeApply()
                     var p = presentation
-                    p.applyTheme(selected, formatting: formatting)
+                    p.applyTheme(selected, formatting: formatting, fullLayout: theme.layout != nil)
                     store.performOperatorEdit { presentation = p }
                     close()
                 }
@@ -129,7 +131,7 @@ struct ThemeChooser: View {
         .padding(18).frame(width: 560)
         .background(Signal.bg).foregroundStyle(Signal.ink)
         .onAppear { selected = presentation.themeID }
-        .sheet(item: $editing) { target in
+        .screensSheet(item: $editing) { target in
             VStack(spacing: 0) {
                 HStack {
                     Text("Theme changes are saved automatically and update presentations using this theme.")

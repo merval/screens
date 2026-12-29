@@ -1,10 +1,36 @@
 #if DEBUG
 import Foundation
+import SwiftUI
 
 @MainActor
 enum PlanningCenterSelfTest {
+    private static func headerBars(_ check: (String, Bool) -> Void) {
+        // Sample the far side of the actual row: a colored dot beside the label must fail this check.
+        for (name, color) in [("default", Optional<RGBA>.none), ("custom", RGBA(hex: "#245580"))] {
+            let renderer = ImageRenderer(content: HeaderBand(name: .constant("Service section"), color: color)
+                .frame(width: 320).background(Signal.surface).preferredColorScheme(.dark))
+            renderer.scale = 1
+            guard let image = renderer.cgImage else { check("playlist.headerBar." + name, false); continue }
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            let pixel = bitmap.colorAt(x: 300, y: image.height / 2)?.usingColorSpace(.sRGB)
+            // Compare through the same renderer so platform color conversion is identical.
+            let reference = ImageRenderer(content: (color ?? HeaderColors.fallback).color.opacity(0.12)
+                .frame(width: 320, height: 24).background(Signal.surface).preferredColorScheme(.dark))
+            reference.scale = 1
+            let expected = reference.cgImage.flatMap { NSBitmapImageRep(cgImage: $0).colorAt(x: 300, y: 12)?.usingColorSpace(.sRGB) }
+            check("playlist.headerBar." + name, image.width == 320 && (24...28).contains(image.height) && pixel != nil && expected != nil
+                  && abs(pixel!.redComponent - expected!.redComponent) < 0.01
+                  && abs(pixel!.greenComponent - expected!.greenComponent) < 0.01
+                  && abs(pixel!.blueComponent - expected!.blueComponent) < 0.01)
+        }
+    }
+
     static func run(_ check: (String, Bool) -> Void) async {
+        headerBars(check)
+        PlanningCenterCredentialsSelfTest.run(check)
         pads(check)
+        await PlanningCenterMediaSelfTest.run(check)
+        await PlanningCenterSongsSelfTest.run(check)
         // Synthetic text and metadata, not a real song or SongSelect download.
         let text = "Attachment Fixture\n\nVerse 1\nFixture line one\n\nChorus\nFixture line two\n\nCCLI Song # 1234567\nTest Author\n© 2026 Test Publisher\nCCLI License # 7654321"
         let data = Data(text.utf8)

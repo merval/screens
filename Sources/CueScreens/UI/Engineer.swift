@@ -218,7 +218,7 @@ struct VideoOutPage: View {
             PortInspector(row: (deckRows + otherRows).first { $0.id == pick }, unpatching: $unpatching)
         }
         .onAppear { deckLink.refreshDevices() }
-        .sheet(isPresented: $allSettings) {
+        .screensSheet(isPresented: $allSettings) {
             VStack(spacing: 0) {
                 HStack { PageHeader(eyebrow: "Video out", title: "All screen settings"); Button("Done") { allSettings = false }.keyboardShortcut(.defaultAction) }
                     .padding(20)

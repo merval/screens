@@ -113,6 +113,8 @@ enum BugfixSelfTest {
             libraryLocation(check)
             songsWordsOnly(check)
             ThemeSelfTest.run(check)
+            ThemeImportSelfTest.run(check)
+            FullThemeSelfTest.run(check)
             canvasHold(check)
             vocalFollower(check)
             renameInPlace(check)

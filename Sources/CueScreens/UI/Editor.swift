@@ -58,9 +58,10 @@ struct EditorView: View {
                     groupList.frame(minWidth: 220, idealWidth: 250, maxWidth: 320)
                     slideDetail.frame(minWidth: 380)
                 }
+                .screensContentArea()
             }
         }
-        .sheet(item: $editingMedia) { target in
+        .screensSheet(item: $editingMedia) { target in
             if let s = slideBinding, let m = mediaBinding(target, in: s) {
                 MediaEditorSheet(media: m, placedSize: placedSize(target, in: s.wrappedValue))
             }
@@ -881,7 +882,7 @@ struct PresentationBuildButton: View {
     var body: some View {
         Button { open.toggle() } label: { Label(label, systemImage: "sparkles") }
             .help("The build for every slide of this \(name). A slide can have its own on its Build card.")
-            .popover(isPresented: $open, arrowEdge: .bottom) {
+            .screensPopover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 12) {
                     Caps("Build for the whole \(name)")
                     Picker("", selection: mode) {
@@ -934,7 +935,7 @@ struct PresentationTransitionsButton: View {
 
     var body: some View {
         Button("Transitions") { open.toggle() }
-            .popover(isPresented: $open, arrowEdge: .bottom) {
+            .screensPopover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 14) {
                     InheritedTransitionEditor(title: "Slides (words)", transition: $presentation.slideTransition,
                                               inherited: store.show.slideTransition, inheritedFrom: "the show's", opaque: false)

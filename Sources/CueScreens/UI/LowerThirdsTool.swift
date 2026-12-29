@@ -49,7 +49,7 @@ struct LowerThirdsTool: View {
                 tile(cue)
             }
         }
-        .popover(item: $editing) { cue in
+        .screensPopover(item: $editing) { cue in
             LowerThirdCueEditor(cue: cue)
         }
     }

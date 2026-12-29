@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsCard<Content: View>: View {
     var title: String
     var subtitle: String? = nil
+    var highlighted = false
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -17,8 +18,13 @@ struct SettingsCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(Signal.surface))
-        .overlay(RoundedRectangle(cornerRadius: Signal.rMD).stroke(Signal.line))
+        .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(highlighted ? Signal.accentSoft : Signal.surface))
+        .overlay {
+            RoundedRectangle(cornerRadius: Signal.rMD)
+                .stroke(highlighted ? Signal.accent : Signal.line, lineWidth: highlighted ? 1.5 : 1)
+                .allowsHitTesting(false)
+        }
+        .animation(.easeInOut(duration: 0.25), value: highlighted)
     }
 }
 
@@ -36,6 +42,7 @@ struct ControlSettingsView: View {
     enum Part { case follow, midi, network }
     var part: Part? = nil
     @Environment(\.embeddedPage) private var embedded
+    @Environment(\.settingsPageHosted) private var hosted
     private func shows(_ p: Part) -> Bool { part == nil || part == p }
     /// One card on its own, for a Setup page's inspector.
     enum Piece { case playback, midiIn, cuesMap, network, triggers, guide, sections, proPresenter }
@@ -68,12 +75,7 @@ struct ControlSettingsView: View {
     private var full: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if !embedded {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Caps("System", color: Signal.accent)
-                        Text("AUTOMATION AND CONTROL").font(Signal.title).tracking(-0.28)
-                    }
-                }
+                if !embedded && !hosted { SettingsPageHeader(page: .automation) }
                 if part == nil { status }
                 if shows(.follow) {
                     if part == nil { Caps("Follow").padding(.top, 6) }
@@ -99,7 +101,9 @@ struct ControlSettingsView: View {
                     mappings
                 }
             }
-            .padding(embedded ? 20 : 32)
+            .padding(.horizontal, embedded ? 20 : 32)
+            .padding(.bottom, embedded ? 20 : 32)
+            .padding(.top, hosted ? 0 : (embedded ? 20 : 32))
             .frame(maxWidth: 980, alignment: .leading)
         }
         .background(Signal.bg)

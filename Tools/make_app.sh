@@ -44,6 +44,10 @@ cp -R Resources/Bibles "$APP/Contents/Resources/"
 # The license and notices go with every copy (Apache 2.0, section 4); Settings, About opens them.
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 cp NOTICE "$APP/Contents/Resources/NOTICE.txt"
+# Include the animation renderer's privacy manifest with packaged builds.
+for resource in "${BIN:h}"/Lottie*.bundle(N); do
+  [[ -d "$resource" ]] && cp -R "$resource" "$APP/Contents/Resources/"
+done
 # Sign with an Apple Development identity when it is here, so macOS keeps
 # the camera and Local Network permissions across builds; ad hoc otherwise.
 IDENTITY=$(security find-identity -p codesigning -v 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')

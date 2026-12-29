@@ -128,7 +128,7 @@ struct BibleWorkspace: View {
             catch { importError = error.localizedDescription }
         }
         .onChange(of: selected) { book = ""; chapter = 1 }
-        .sheet(isPresented: $browsing) {
+        .screensSheet(isPresented: $browsing) {
             BibleDownloadSheet(root: store.root, installed: translations.map { $0.abbreviation.lowercased() }) { item in
                 translations.append(item)
                 selected = item.abbreviation

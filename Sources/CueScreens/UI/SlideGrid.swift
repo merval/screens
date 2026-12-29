@@ -68,7 +68,7 @@ struct ScreenTransitionsBar: View {
             }
             .buttonStyle(.plain).foregroundStyle(table ? Signal.accent : Signal.inkMuted)
             .help("Words and media fades for every screen")
-            .popover(isPresented: $table, arrowEdge: .top) { ScreenTransitionsTable().padding(14) }
+            .screensPopover(isPresented: $table, arrowEdge: .top) { ScreenTransitionsTable().padding(14) }
 
             Menu {
                 Button("All screens") { screenKey = "" }
@@ -101,7 +101,7 @@ struct ScreenTransitionsBar: View {
             }
             .buttonStyle(.plain)
             .help(own != nil ? "\(screen?.name ?? "") has its own \(title.lowercased()) fade" : "The show's \(title.lowercased()) fade")
-            .popover(isPresented: Binding(get: { editing == layer }, set: { if !$0 { editing = nil } }), arrowEdge: .top) {
+            .screensPopover(isPresented: Binding(get: { editing == layer }, set: { if !$0 { editing = nil } }), arrowEdge: .top) {
                 Group {
                     if let s = screen {
                         InheritedTransitionEditor(title: "\(s.name): \(title.lowercased())", transition: ScreenTransitions.binding(s.id, layer),
@@ -598,7 +598,7 @@ struct SlideGrid: View {
         if p.kind == .song {
             Button { timing = true } label: { Image(systemName: "timeline.selection") }
                 .buttonStyle(.plain).help("Timing: see every slide on the track and nudge some or all earlier or later")
-                .sheet(isPresented: $timing) { TimingEditor(presentationID: p.id) }
+                .screensSheet(isPresented: $timing) { TimingEditor(presentationID: p.id) }
         }
         chordsMenu(p)
     }

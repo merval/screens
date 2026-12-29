@@ -28,10 +28,10 @@ struct MainView: View {
         .acceptsPictures("Add images to Media") { _, _ in }
         .onChange(of: store.show.screens) { OutputWindows.shared.sync() }
         .onAppear { SidebarWidth.openNarrow(); DesignWindow.shared.opener = openWindow }
-        .sheet(isPresented: $ui.showLyricPaste) { LyricPasteSheet() }
-        .sheet(isPresented: $ui.showImport) { ImportSheet() }
-        .sheet(isPresented: $ui.showTiming) { if let id = ui.presentationID { TimingEditor(presentationID: id) } }
-        .sheet(item: $ui.newSlideAfter) { NewSlideSheet(request: $0) }
+        .screensSheet(isPresented: $ui.showLyricPaste) { LyricPasteSheet() }
+        .screensSheet(isPresented: $ui.showImport) { ImportSheet() }
+        .screensSheet(isPresented: $ui.showTiming) { if let id = ui.presentationID { TimingEditor(presentationID: id) } }
+        .screensSheet(item: $ui.newSlideAfter) { NewSlideSheet(request: $0) }
     }
 
     @ViewBuilder private var serviceWorkspace: some View {
@@ -51,6 +51,7 @@ struct MainView: View {
                 .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
             }
+            .screensContentArea()
         } else {
             // Both side columns drag out as far as the center's minimum allows,
             // half the window and more.
@@ -68,6 +69,7 @@ struct MainView: View {
                         .layoutPriority(0)
                 }
             }
+            .screensContentArea()
         }
     }
 
@@ -477,7 +479,7 @@ struct ServiceStrip: View {
         case .media(let m):
             HStack(spacing: 6) {
                 Image(systemName: m.kind == .audio ? "waveform" : "film").font(.system(size: 10)).foregroundStyle(Signal.inkSubtle)
-                Text(m.name).font(Signal.sans(12)).lineLimit(1)
+                Text(item.displayTitle(fallback: m.name)).help(m.name).font(Signal.sans(12)).lineLimit(1)
             }
             .foregroundStyle(Signal.inkMuted)
             .padding(.horizontal, 10).frame(height: 26)
@@ -580,7 +582,7 @@ struct ServiceTimeline: View {
             .help("A placeholder. Fill it under Service by dropping a presentation on it.")
         case .media(let m):
             VStack(alignment: .leading, spacing: 4) {
-                Text(m.name).font(Brand.font(11, .semibold)).lineLimit(1)
+                Text(item.displayTitle(fallback: m.name)).help(m.name).font(Brand.font(11, .semibold)).lineLimit(1)
                 RoundedRectangle(cornerRadius: 3).fill(Brand.raised).frame(height: 22)
                     .overlay(Image(systemName: m.kind == .audio ? "waveform" : "film").font(.system(size: 10)).foregroundStyle(Brand.dim))
             }
@@ -714,7 +716,7 @@ struct ClearBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.title == "To logo" ? "Clear to logo" : "Clear \(item.title.lowercased())")
-                .popover(isPresented: Binding(get: { noLogo && item.action == .clearToLogo }, set: { if !$0 { noLogo = false } }),
+                .screensPopover(isPresented: Binding(get: { noLogo && item.action == .clearToLogo }, set: { if !$0 { noLogo = false } }),
                          arrowEdge: .bottom) {
                     Text("No logo is set, so the screens were cleared to black. Choose a logo in Settings, General.")
                         .font(Signal.sans(12)).frame(width: 260).padding(12)

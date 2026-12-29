@@ -16,6 +16,7 @@ struct PBMessage {
         let value: Value
     }
 
+    let sourceData: Data
     let fields: [Field]
     /// False when the bytes stopped parsing part way through. The fields read
     /// before that point are kept.
@@ -68,6 +69,7 @@ struct PBMessage {
                 ok = false; break loop   // groups (3, 4) and anything else
             }
         }
+        sourceData = Data(b)
         fields = out
         complete = ok
     }

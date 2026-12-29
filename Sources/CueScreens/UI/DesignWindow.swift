@@ -74,6 +74,7 @@ struct DesignView: View {
             .layoutPriority(1)
         }
         .background(Signal.bg)
+        .screensContentArea()
         .foregroundStyle(Signal.ink)
         .font(Signal.body)
         .tint(Signal.accent)
@@ -141,7 +142,14 @@ struct DesignSidebar: View {
                     }
                 }
                 .onMove { from, to in store.editShow { s in s.themes.move(fromOffsets: from, toOffset: to) } }
-            } header: { header("Themes") { addTheme() } }
+            } header: {
+                VStack(alignment: .leading, spacing: 6) {
+                    header("Themes") { addTheme() }
+                    ThemeImportButton { themes in
+                        if let first = themes.first { design.pick = .themes(first.id) }
+                    }.buttonStyle(.borderless)
+                }
+            }
 
             Section {
                 ForEach(store.show.stageLayouts) { l in
@@ -331,6 +339,11 @@ struct ThemeEditor: View {
     var store = Store.shared
 
     var body: some View {
+        if theme.layout != nil { ThemeLayoutEditor(theme: $theme) }
+        else { classicEditor }
+    }
+
+    private var classicEditor: some View {
         // One split only (the window's): a split inside a split shared its width badly and clipped the preview.
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {

@@ -207,6 +207,7 @@ struct MacrosWorkspace: View {
             .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             EditRail { MacroUses(id: selected) }.frame(minWidth: 260, idealWidth: 320, maxWidth: 420)
         }
+        .screensContentArea()
     }
 
     private var list: some View {

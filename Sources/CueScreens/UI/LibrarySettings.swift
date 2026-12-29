@@ -16,10 +16,13 @@ struct LibrarySettings: View {
     }()
 
     var body: some View {
-        Form {
-            Section("Library") {
+        SettingsPage(page: .library) {
+            SettingsCard(title: "Library") {
                 LabeledContent("Folder") {
-                    Button(store.root.path) { NSWorkspace.shared.activateFileViewerSelecting([store.root]) }.buttonStyle(.link)
+                    Button(store.root.path) { NSWorkspace.shared.activateFileViewerSelecting([store.root]) }
+                        .buttonStyle(.link)
+                        .lineLimit(1).truncationMode(.middle)
+                        .help(store.root.path)
                 }
                 if Store.openedWithoutSaving {
                     Label("Opened without saving: another Mac had this library open. Changes here aren't saved.", systemImage: "lock")
@@ -31,10 +34,10 @@ struct LibrarySettings: View {
                     if LibraryLocation.isCustom { Button("Use \(LibraryLocation.defaultName)") { switchTo(nil, why: "use the library in \(LibraryLocation.defaultName)") } }
                 }
                 Text("Slides and settings live here. Pictures, videos and sounds stay where they are (your media folders) and are linked, so the library stays small. A library in a OneDrive or Dropbox folder is copied off this Mac too; open it on one Mac at a time (\(AppIdentity.name) warns if another has it open).")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
             }
 
-            Section {
+            SettingsCard(title: "Backups") {
                 LabeledContent("Last backup") {
                     Text(backups.entries.first.map { Self.when.string(from: $0.date) } ?? "None yet")
                 }
@@ -45,38 +48,37 @@ struct LibrarySettings: View {
                         NSWorkspace.shared.activateFileViewerSelecting([backups.folder])
                     }.buttonStyle(.link)
                 }
-                if let e = backups.lastError { Text(e).font(.caption).foregroundStyle(Signal.warning) }
+                if let e = backups.lastError { Text(e).font(Signal.bodySm).foregroundStyle(Signal.warning) }
                 ForEach(backups.entries.prefix(10)) { e in
                     HStack {
                         Text(Self.when.string(from: e.date))
                         Text("\(e.presentations) presentations" + (e.note.isEmpty || e.note == "daily" ? "" : ", \(e.note)"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
                         Spacer()
                         Button("Restore…") { restoring = e }
                     }
                 }
-                if backups.entries.count > 10 { Text("\(backups.entries.count - 10) older in Finder.").font(.caption).foregroundStyle(.secondary) }
+                if backups.entries.count > 10 { Text("\(backups.entries.count - 10) older in Finder.").font(Signal.bodySm).foregroundStyle(Signal.inkMuted) }
                 Text("Every day \(AppIdentity.name) saves a copy of your slides and settings (not media), keeping the last \(Backups.keep). Restoring makes a backup of now first, and Edit > Undo takes it back. Screens keep their outputs.")
-                    .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("Backups") }
+                    .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
+            }
 
-            Section {
+            SettingsCard(title: "Media" + (missing.isEmpty ? "" : ": \(missing.count) missing")) {
                 if missing.isEmpty {
                     Label("Every media file is where the library expects it.", systemImage: "checkmark.circle").foregroundStyle(Signal.success)
                 } else {
                     ForEach(missing) { m in row(m, missing: true) }
                 }
                 if !temporary.isEmpty {
-                    Text("In Downloads or on the Desktop, where they're easy to clean up by mistake:").font(.caption).foregroundStyle(.secondary)
+                    Text("In Downloads or on the Desktop, where they're easy to clean up by mistake:").font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
                     ForEach(temporary) { m in row(m, missing: false) }
                 }
                 HStack {
                     Button("Check again") { check() }
-                    if let n = note { Text(n).font(.caption).foregroundStyle(.secondary) }
+                    if let n = note { Text(n).font(Signal.bodySm).foregroundStyle(Signal.inkMuted) }
                 }
-            } header: { Text("Media" + (missing.isEmpty ? "" : ": \(missing.count) missing")) }
+            }
         }
-        .formStyle(.grouped)
         .onAppear { backups.refresh(); check() }
         .confirmationDialog("Restore the backup from \(restoring.map { Self.when.string(from: $0.date) } ?? "")?",
                             isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { e in
@@ -97,7 +99,7 @@ struct LibrarySettings: View {
                 Text((m.path as NSString).lastPathComponent).lineLimit(1)
                 Text("Used by " + m.usedBy.prefix(3).joined(separator: ", ") + (m.usedBy.count > 3 ? " and \(m.usedBy.count - 3) more" : "")
                      + " · " + (m.path as NSString).deletingLastPathComponent)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .font(Signal.bodySm).foregroundStyle(Signal.inkMuted).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
             if missing {
@@ -192,3 +194,10 @@ struct LibrarySettings: View {
         check()
     }
 }
+
+#if DEBUG
+#Preview("Library and Backups Settings") {
+    ScreensPreview { LibrarySettings() }
+        .frame(width: 900, height: 720)
+}
+#endif

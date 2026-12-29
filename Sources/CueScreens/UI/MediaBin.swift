@@ -186,13 +186,13 @@ struct MediaPane: View {
             .background(targeted ? Signal.accentSoft.opacity(0.3) : .clear)
             .dropDestination(for: URL.self) { urls, _ in add(urls) } isTargeted: { targeted = $0 }
         }
-        .sheet(item: Binding(get: { editing.map(EditID.init) }, set: { editing = $0?.id })) { e in
+        .screensSheet(item: Binding(get: { editing.map(EditID.init) }, set: { editing = $0?.id })) { e in
             if let i = store.show.media.firstIndex(where: { $0.id == e.id }) {
                 MediaEditorSheet(media: Binding(get: { store.show.media.indices.contains(i) ? store.show.media[i] : MediaRef(path: "", kind: .image) },
                                                 set: { v in store.editShow { if $0.media.indices.contains(i) { $0.media[i] = v } } }))
             }
         }
-        .sheet(isPresented: $pickingWindow) {
+        .screensSheet(isPresented: $pickingWindow) {
             WindowPickerSheet { m in
                 if !store.show.media.contains(where: { $0.path == m.path }) { store.editShow { $0.media.append(m) } }
             }
@@ -269,7 +269,7 @@ struct MediaPane: View {
                     .foregroundStyle(kind == .all ? Signal.inkMuted : Signal.accent)
             }
             .buttonStyle(.plain).help("Show videos or images, thumbnail size, list")
-            .popover(isPresented: $viewOptions, arrowEdge: .bottom) {
+            .screensPopover(isPresented: $viewOptions, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
                     Picker("Show", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                         .pickerStyle(.segmented)

@@ -58,6 +58,9 @@ enum PreviewSelfTest {
                 check("previews.render.\(name)", FileManager.default.fileExists(atPath: url.path))
                 window.close()
             }
+            await capture("planning-center-connected", size: CGSize(width: 560, height: 600)) { PlanningCenterImport(preview: .connected) }
+            await capture("planning-center-not-connected", size: CGSize(width: 560, height: 850)) { PlanningCenterImport(preview: .notConnected) }
+            await capture("planning-center-credentials-unavailable", size: CGSize(width: 560, height: 650)) { PlanningCenterImport(preview: .credentialsUnavailable) }
             await capture("workspace", size: CGSize(width: 1560, height: 940)) { WorkspaceCanvasPreview() }
             await capture("editor", size: CGSize(width: 1280, height: 820)) { EditorView(presentationID: PreviewLibrary.songID) }
             await capture("song-arrangement", size: CGSize(width: 1000, height: 640)) { SlideGrid(presentationID: PreviewLibrary.songID) }

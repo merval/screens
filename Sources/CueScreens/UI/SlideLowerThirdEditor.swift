@@ -12,7 +12,7 @@ struct SlideLowerThirdButton: View {
         } label: {
             Label(assignment == nil ? "Lower third…" : "Lower third assigned", systemImage: "rectangle.bottomthird.inset.filled")
         }
-        .popover(isPresented: $open, arrowEdge: .bottom) {
+        .screensPopover(isPresented: $open, arrowEdge: .bottom) {
             SlideLowerThirdSettings(assignment: $assignment, slideID: slideID, allowsAutomaticTake: allowsAutomaticTake)
         }
     }
