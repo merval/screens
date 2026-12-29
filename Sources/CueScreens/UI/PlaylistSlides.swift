@@ -10,6 +10,7 @@ struct PlaylistSlides: View {
     @Bindable var ui = UIState.shared
     var store = Store.shared
     var live = Live.shared
+    @State private var navigation = PlaylistScrollNavigation()
 
     var body: some View {
         if let pl = store.playlist(playlistID) {
@@ -28,7 +29,11 @@ struct PlaylistSlides: View {
                     }
                     .padding(.bottom, 24)
                 }
+                .background(PlaylistScrollInteraction { navigation.invalidate() })
+                .onDisappear { navigation.invalidate() }
+                .onChange(of: playlistID) { _, _ in navigation.invalidate() }
                 .onAppear {
+                    navigation.invalidate()
                     // Opening the playlist, or back from the editor: the item just picked
                     // (a click that closed the editor used to land on the live slide
                     // instead), else the live slide when it's in this playlist, else where
@@ -49,8 +54,9 @@ struct PlaylistSlides: View {
                     // Only for the slide that is still live. Fast Next presses left these
                     // checks a step behind: the anchor had handled the newer slide, so the stale
                     // one jumped the view back to the top of the song (first Sunday).
+                    let request = navigation.begin()
                     guard let cue = live.slide, liveCell(pl) != nil else { return }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    navigation.schedule(after: 0.1, request: request) {
                         guard live.slide == cue, LiveFollow.handled != cue, let c = liveCell(pl) else { return }
                         toCell(proxy, c)
                     }
@@ -71,13 +77,14 @@ struct PlaylistSlides: View {
     /// A slide's cell only exists once its section is drawn, so go to the
     /// section first, then to the slide.
     private func toCell(_ proxy: ScrollViewProxy, _ c: (row: UUID, cell: String)) {
+        let request = navigation.begin()
         let cue = live.slide
         proxy.scrollTo(c.row, anchor: .top)
         // Once the section is drawn, center the slide; a second pass only if
         // the first landed short (rows above settled their heights). Both skip
         // once another slide has gone live, which follows itself.
         for delay in [0.1, 0.35] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            navigation.schedule(after: delay, request: request) {
                 if live.slide == cue { proxy.scrollTo(c.cell, anchor: .center) }
             }
         }
@@ -87,9 +94,12 @@ struct PlaylistSlides: View {
     /// far section lands short. Scrolling again once those rows are drawn
     /// settles on the exact spot.
     private func settle<ID: Hashable>(_ proxy: ScrollViewProxy, _ id: ID, _ anchor: UnitPoint) {
+        let request = navigation.begin()
         withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: anchor) }
         for delay in [0.15, 0.4] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { proxy.scrollTo(id, anchor: anchor) }
+            navigation.schedule(after: delay, request: request) {
+                proxy.scrollTo(id, anchor: anchor)
+            }
         }
     }
 
@@ -120,4 +130,51 @@ struct PlaylistSlides: View {
 extension PlaylistItem {
     var isPlaceholder: Bool { if case .placeholder = kind { return true } else { return false } }
     var isHeader: Bool { if case .header = kind { return true } else { return false } }
+}
+
+/// All delayed passes belong to one navigation request, including the initial
+/// live-follow delay. Explicit browsing invalidates them even if the cue stays live.
+@MainActor
+final class PlaylistScrollNavigation {
+    private var request = UUID()
+    func begin() -> UUID { invalidate(); return request }
+    func invalidate() { request = UUID() }
+    func isCurrent(_ candidate: UUID) -> Bool { candidate == request }
+    func schedule(after delay: TimeInterval, request: UUID, action: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
+            guard isCurrent(request) else { return }
+            action()
+        }
+    }
+}
+
+/// Observe operator input without consuming it. A background view bounds the
+/// monitor to this playlist, including its scrollbar, on macOS 14 and later.
+private struct PlaylistScrollInteraction: NSViewRepresentable {
+    var interacted: () -> Void
+    func makeNSView(context: Context) -> InputView { InputView() }
+    func updateNSView(_ view: InputView, context: Context) { view.interacted = interacted }
+    static func dismantleNSView(_ view: InputView, coordinator: ()) { view.stop() }
+
+    final class InputView: NSView {
+        var interacted: (() -> Void)?
+        private var monitor: Any?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown]) { [weak self] event in
+                if let self, let window = self.window, event.window === window,
+                   self.bounds.contains(self.convert(event.locationInWindow, from: nil)) {
+                    self.interacted?()
+                }
+                return event
+            }
+        }
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+    }
 }

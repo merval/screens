@@ -5,6 +5,9 @@ All notable changes to Churchfront Screens are recorded here. The format follows
 
 ## Unreleased
 
+### Fixed
+- Cancel outdated playlist scroll retries when navigating, interacting with the playlist, or leaving the view.
+
 ### Changed
 - Share the application name across the operator window, remote, connector and output labels.
 
