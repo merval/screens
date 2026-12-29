@@ -126,6 +126,7 @@ struct ImportSheet: View {
     @State private var liveReport: String?
     @State private var targeted = false
     @State private var planning = false
+    @State private var planningSongs = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -160,7 +161,8 @@ struct ImportSheet: View {
         }
         .frame(width: 820, height: 580)
         .interactiveDismissDisabled(working)
-        .sheet(isPresented: $planning) { PlanningCenterImport() }
+        .screensSheet(isPresented: $planning) { PlanningCenterImport() }
+        .screensSheet(isPresented: $planningSongs) { PlanningCenterSongsBrowser() }
     }
 
     @ViewBuilder private var sourceControls: some View {
@@ -196,9 +198,14 @@ struct ImportSheet: View {
             Text("Choose a service type and upcoming plan. Screens imports the service order and matches songs with your library.")
                 .foregroundStyle(.secondary)
             Button("Browse Planning Center plans…") { planning = true }
+            Button("Browse Planning Center songs…") { planningSongs = true }
             Text("Connection setup is available in the plan browser. Reimporting a plan updates its existing service.")
                 .font(.callout).foregroundStyle(.secondary)
         case .songs:
+            Button("Browse Planning Center songs…") { planningSongs = true }
+            Text("Import songs already in your church’s Planning Center library, including SongSelect lyrics and supported text attachments.")
+                .font(.callout).foregroundStyle(.secondary)
+            Divider()
             Text("Search the songs available through your PraiseCharts account.")
                 .foregroundStyle(.secondary)
             PraiseChartsSearch()

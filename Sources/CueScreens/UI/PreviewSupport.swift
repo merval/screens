@@ -44,6 +44,7 @@ struct ScreensPreview<Content: View>: View {
             }
         }
         .defaultAppStorage(PreviewRuntime.preferences)
+        .screensContentArea()
         .preferredColorScheme(.dark)
         .font(Signal.body)
         .foregroundStyle(Signal.ink)

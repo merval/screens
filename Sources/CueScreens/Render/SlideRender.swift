@@ -228,7 +228,7 @@ struct StyledText: View {
                             .offset(x: cos(a) * style.outline, y: sin(a) * style.outline)
                     }
                 }
-                base(rs, colored: true).foregroundStyle(fill)
+                base(rs, colored: style.gradient == nil && style.importedGradient == nil).foregroundStyle(fill)
                     .buildRender(anim, clock: clock, size: style.size, mode: .glyphs)
             }
             // The shadow and glow fall from the letters and their outline together.
@@ -240,6 +240,7 @@ struct StyledText: View {
     }
 
     private var fill: AnyShapeStyle {
+        if let g = style.importedGradient { return g.style() }
         if let g = style.gradient { return AnyShapeStyle(g.style(from: style.color)) }
         return AnyShapeStyle(style.color.color)
     }
@@ -321,7 +322,9 @@ struct ElementView: View {
         let box = (useThemeBox && element.kind == .text && element.box == .safe) ? theme.textBox : element.box
         let style = element.textStyle(theme.text)
         ZStack(alignment: style.frameAlignment) {
-            if element.kind != .shape {
+            if element.graphic != nil {
+                ThemeObjectBackground(element: element, live: live)
+            } else if element.kind != .shape {
                 if let fill = element.fill {
                     RoundedRectangle(cornerRadius: element.cornerRadius).fill(fill.color)
                 }
@@ -357,8 +360,8 @@ struct ElementView: View {
                     Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
                 }
             case .shape:
-                ShapeView(element: element)
-                if let src = element.source {
+                if element.graphic == nil { ShapeView(element: element) }
+                if element.graphic == nil, let src = element.source {
                     // A shape filled with media or a screen: the source, cut to the shape.
                     FillSourceView(source: src, size: CGSize(width: box.w, height: box.h), live: live)
                         .frame(width: box.w, height: box.h)
@@ -374,6 +377,8 @@ struct ElementView: View {
         .frame(width: box.w, height: box.h)
         .scaleEffect(x: element.flipX ? -1 : 1, y: element.flipY ? -1 : 1)
         .modifier(Feather(amount: element.feather))
+        .blur(radius: element.graphic?.blur ?? 0)
+        .modifier(ThemeObjectBuild(animation: element.graphic?.animation, size: CGSize(width: box.w, height: box.h)))
         .shadow(color: element.dropShadow?.color.color ?? .clear, radius: element.dropShadow?.blur ?? 0,
                 x: element.dropShadow?.x ?? 0, y: element.dropShadow?.y ?? 0)
         .opacity(element.opacity)
@@ -516,7 +521,7 @@ struct SlideCanvas: View {
                 if let m = theme.media { MediaLayerView(media: m, usesLivePlayer: false) }
             }
             if let bg = slide.background { bg.color }    // this slide's own color
-            ForEach(slide.elements) { e in ElementView(element: e, theme: theme, live: live) }
+            ForEach(theme.elements(for: slide)) { e in ElementView(element: e, theme: theme, live: live) }
         }
         .frame(width: canvasSize.width, height: canvasSize.height, alignment: .topLeading)
     }
@@ -550,6 +555,9 @@ struct PlacedMediaView: View {
     var live: Bool
 
     var body: some View {
+        if media.url.pathExtension.lowercased() == "json" {
+            ThemeLottieView(media: media, size: size, live: live)
+        } else {
         switch media.kind {
         case .video where live:
             PlacedVideo(media: media, size: size).frame(width: size.width, height: size.height)
@@ -561,6 +569,7 @@ struct PlacedMediaView: View {
             (RGBA(hex: media.path) ?? .black).color
         default:
             EmptyView()
+        }
         }
     }
 }

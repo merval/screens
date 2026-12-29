@@ -124,7 +124,7 @@ struct ChordLineEditor: View {
                                 onChange(Self.build(text, moved))
                             })
                         .onTapGesture { editing = p.id; draft = p.chord }
-                        .popover(isPresented: Binding(get: { editing == p.id }, set: { if !$0 { editing = nil } })) {
+                        .screensPopover(isPresented: Binding(get: { editing == p.id }, set: { if !$0 { editing = nil } })) {
                             chordPopover(placed: placed, text: text, index: p.id)
                         }
                         .help("Drag to move. Click to change.")
@@ -140,7 +140,7 @@ struct ChordLineEditor: View {
                     draft = ""
                     editing = -1
                 }
-                .popover(isPresented: Binding(get: { editing == -1 }, set: { if !$0 { editing = nil } })) {
+                .screensPopover(isPresented: Binding(get: { editing == -1 }, set: { if !$0 { editing = nil } })) {
                     chordPopover(placed: placed, text: text, index: nil)
                 }
         }

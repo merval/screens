@@ -515,6 +515,8 @@ private final class OverlayRenderer {
         buildTimer = nil
         for m in held { ElementPlayers.shared.release(m) }
         held = []
+        for m in heldThemeVideos { ElementPlayers.shared.release(m) }
+        heldThemeVideos = []
         for m in heldFeeds { FillFeeds.shared.release(m) }
         heldFeeds = []
     }
@@ -522,6 +524,7 @@ private final class OverlayRenderer {
     /// Videos placed on the slides showing, kept playing for this output.
     private var held: [MediaRef] = []
     private var heldFeeds: [MediaRef] = []
+    private var heldThemeVideos: [MediaRef] = []
     private var lastSlideKey: AnyHashable?
     private var lastAnnounceKey: AnyHashable?
     private var lastMediaKey: AnyHashable?
@@ -590,6 +593,10 @@ private final class OverlayRenderer {
         // `ImageRenderer` hands back an old, uncleared picture for a view that
         // draws nothing (a cleared output showed words from minutes before).
         let snapshot = isStage ? nil : OverlaySnapshot.take(screenID: c.screenID)
+        let themeVideos = snapshot?.videoFills ?? []
+        for (media, size) in themeVideos { _ = ElementPlayers.shared.retain(media, size: size) }
+        for media in heldThemeVideos { ElementPlayers.shared.release(media) }
+        heldThemeVideos = themeVideos.map(\.0)
         let slideGraphic = snapshot?.slideGraphic ?? SlideLowerThirdOutput.take(screenID: c.screenID)
         let scale = r.width / canvasSize.width
         var overlay = CIImage.empty()

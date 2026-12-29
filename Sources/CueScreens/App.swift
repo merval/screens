@@ -24,6 +24,7 @@ struct CueScreensApp: App {
     var body: some Scene {
         Window(AppIdentity.name, id: "main") {
             MainView()
+                .screensContentArea()
                 .connectorConfirmations()   // claude asks before deleting
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1180, minHeight: 720)
@@ -34,6 +35,7 @@ struct CueScreensApp: App {
 
         Window("Screen Setup", id: "screens") {
             ScreenSetupView()
+                .screensContentArea()
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 860, minHeight: 640)
         }
@@ -42,6 +44,7 @@ struct CueScreensApp: App {
         // Looks, Themes and Stage, side by side in their own window.
         Window("Looks, Themes and Stage", id: "design") {
             DesignView()
+                .screensContentArea()
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 980, minHeight: 620)
         }
@@ -49,12 +52,13 @@ struct CueScreensApp: App {
 
         // Help > CueScreens Help (the item only said help isn't available).
         Window("\(AppIdentity.name) Help", id: "help") {
-            HelpView().preferredColorScheme(.dark)
+            HelpView().screensContentArea().preferredColorScheme(.dark)
         }
         .windowResizability(.contentSize)
 
         Settings {
             SettingsView()
+                .screensContentArea()
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1120, idealWidth: 1220, minHeight: 640, idealHeight: 840)   // room for the sidebar and a screen card
         }

@@ -1,5 +1,5 @@
 {
-  "originHash" : "6d66b80e56eab8fa5275347685c24b2c80157153ab5a7b42cca70f0267598aa3",
+  "originHash" : "6293973f2fa92ac44c1a365703a366b65426f93ac13a972b8fac32f8da0497e4",
   "pins" : [
     {
       "identity" : "bible-api-swift",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "2412d51da9df69f9cd9b97cb20caf27c876a796a",
         "version" : "1.16.0"
+      }
+    },
+    {
+      "identity" : "lottie-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/airbnb/lottie-ios.git",
+      "state" : {
+        "revision" : "f4db77d7feacba0c2360b84a40c38a6ce8ff399d",
+        "version" : "4.6.1"
       }
     }
   ],

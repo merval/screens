@@ -1,0 +1,24 @@
+{
+  "originHash" : "8ec7e11db62f43df4e9006c979e391097c2b93d6e285cc484aeef86fdca41a25",
+  "pins" : [
+    {
+      "identity" : "bible-api-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/HelloAOLab/bible-api-swift.git",
+      "state" : {
+        "revision" : "2412d51da9df69f9cd9b97cb20caf27c876a796a",
+        "version" : "1.16.0"
+      }
+    },
+    {
+      "identity" : "lottie-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/airbnb/lottie-ios.git",
+      "state" : {
+        "revision" : "f4db77d7feacba0c2360b84a40c38a6ce8ff399d",
+        "version" : "4.6.1"
+      }
+    }
+  ],
+  "version" : 3
+}

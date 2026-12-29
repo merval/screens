@@ -575,7 +575,7 @@ enum LibraryBundle {
         return na == nb
     }
 
-    private static func mapTheme(_ t: inout Theme, _ f: (String) -> String) { t.media.mapPaths(f) }
+    private static func mapTheme(_ t: inout Theme, _ f: (String) -> String) { t.mapPaths(f) }
     private static func mapMacro(_ m: inout Macro, _ f: (String) -> String) { for i in m.actions.indices { m.actions[i].mapPaths(f) } }
 
     // MARK: Media fields
@@ -583,7 +583,7 @@ enum LibraryBundle {
     /// Changes the path of every media field in the payload, and nothing else.
     private static func mapMedia(_ p: inout Payload, _ f: (String) -> String) {
         for i in p.presentations.indices { p.presentations[i].mapPaths(f) }
-        for i in p.themes.indices { p.themes[i].media.mapPaths(f) }
+        for i in p.themes.indices { p.themes[i].mapPaths(f) }
         for i in p.playlists.indices {
             for j in p.playlists[i].items.indices {
                 if case .media(var m) = p.playlists[i].items[j].kind { m.mapPaths(f); p.playlists[i].items[j].kind = .media(m) }

@@ -216,7 +216,7 @@ struct ClockStrip: View {
         .buttonStyle(.plain)
         .overlay(alignment: .bottom) { Hairline() }
         .help("Everything that happens with nobody pressing a button")
-        .popover(isPresented: $ui.clockPanel, arrowEdge: .bottom) {
+        .screensPopover(isPresented: $ui.clockPanel, arrowEdge: .bottom) {
             ClockPanel().frame(width: 640).frame(maxHeight: 640)
         }
     }

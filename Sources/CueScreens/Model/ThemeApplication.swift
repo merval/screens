@@ -8,7 +8,7 @@ enum ThemeFormatting: String, CaseIterable {
 extension Presentation {
     /// All groups are included, even ones outside the current arrangement. Text stays editable
     /// and follows the theme rather than receiving a frozen copy of its current font.
-    mutating func applyTheme(_ id: UUID?, formatting: ThemeFormatting) {
+    mutating func applyTheme(_ id: UUID?, formatting: ThemeFormatting, fullLayout: Bool = false) {
         themeID = id
         guard formatting == .replace else { return }
         for g in groups.indices {
@@ -19,7 +19,7 @@ extension Presentation {
                 for e in groups[g].slides[s].elements.indices where groups[g].slides[s].elements[e].kind == .text {
                     groups[g].slides[s].elements[e].style = nil
                     groups[g].slides[s].elements[e].spans = nil
-                    if singleBox { groups[g].slides[s].elements[e].box = .safe }
+                    if singleBox || fullLayout { groups[g].slides[s].elements[e].box = .safe }
                     groups[g].slides[s].elements[e].fill = nil
                 }
             }

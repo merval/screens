@@ -148,7 +148,7 @@ struct StepList: View {
             }
             .buttonStyle(.plain)
             .help("Change this step")
-            .popover(isPresented: Binding(get: { editing == i }, set: { if !$0 { editing = nil } }), arrowEdge: .leading) {
+            .screensPopover(isPresented: Binding(get: { editing == i }, set: { if !$0 { editing = nil } }), arrowEdge: .leading) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack { StepTag(action: a); Text(a.sentence).font(Signal.sans(12, .semibold)).lineLimit(2) }
                     ActionEditor(action: Binding(get: { actions[safe: i] ?? .next }, set: { if actions.indices.contains(i) { actions[i] = $0 } }))
@@ -296,7 +296,7 @@ struct HoverSteps: ViewModifier {
                     }
                 } else { shown = false }
             }
-            .popover(isPresented: $shown, arrowEdge: .bottom) { StepsPreview(title: title, actions: actions(), by: by) }
+            .screensPopover(isPresented: $shown, arrowEdge: .bottom) { StepsPreview(title: title, actions: actions(), by: by) }
     }
 }
 

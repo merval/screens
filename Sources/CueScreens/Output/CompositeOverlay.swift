@@ -99,14 +99,23 @@ struct OverlaySnapshot: Equatable {
 
     /// The live feeds its objects fill with, for the output to hold while it shows them.
     @MainActor var feeds: [MediaRef] {
-        FillFeeds.sources([slide, announcement].compactMap { $0 }.flatMap(\.slide.elements) + props.flatMap(\.elements))
+        FillFeeds.sources([slide, announcement].compactMap { $0 }.flatMap { $0.theme.elements(for: $0.slide) } + props.flatMap(\.elements))
+    }
+
+    var videoFills: [(MediaRef, CGSize)] {
+        [slide, announcement].compactMap { $0 }.flatMap { s in
+            s.theme.elements(for: s.slide).compactMap { e -> (MediaRef, CGSize)? in
+                guard case .media(let media)? = e.source, media.kind == .video else { return nil }
+                return (media, CGSize(width: e.box.w, height: e.box.h))
+            }
+        }
     }
 
     var isEmpty: Bool { slide == nil && slideGraphic.current == nil && slideGraphic.leaving == nil && announcement == nil && props.isEmpty && message == nil && pattern == nil }
 
     /// Words that change on their own once a second: a clock or timer token.
     @MainActor var ticks: Bool {
-        let texts = [slide, announcement].compactMap { $0 }.flatMap { $0.slide.elements.map(\.text) }
+        let texts = [slide, announcement].compactMap { $0 }.flatMap { $0.theme.elements(for: $0.slide).map(\.text) }
             + props.flatMap { $0.elements.map(\.text) } + [message?.text ?? "", slideGraphic.current?.assignment.words ?? ""]
         return texts.contains { TextTokens.ticks($0) }
     }
@@ -119,7 +128,12 @@ struct OverlaySnapshot: Equatable {
         }
         for s in [slide, announcement].compactMap({ $0 }) where s.lowerThird == nil {
             guard let start = s.start else { continue }
-            for e in s.slide.elements where e.kind == .text {
+            for e in s.theme.elements(for: s.slide) {
+                if let build = e.graphic?.animation {
+                    until = max(until ?? .distantPast, start.addingTimeInterval(build.delay + build.duration + 0.05))
+                }
+                if case .media(let media)? = e.source, media.kind == .video || media.url.pathExtension.lowercased() == "json" { until = .distantFuture }
+                guard e.kind == .text else { continue }
                 guard let a = e.textStyle(s.theme.text).animation else { continue }
                 let shown = e.textStyle(s.theme.text).cased(e.text)
                 var end = a.motion != .none ? Date.distantFuture : start.addingTimeInterval(a.buildLength(units: a.estimatedUnits(shown)) + 0.05)
@@ -129,14 +143,14 @@ struct OverlaySnapshot: Equatable {
         }
         if let l = leaving, let at = leftAt { until = max(until ?? .distantPast, at.addingTimeInterval(l.outLength + 0.05)) }
         // Live fills (a camera, NDI, a window, another screen) keep moving.
-        let all = [slide, announcement].compactMap { $0 }.flatMap(\.slide.elements) + props.flatMap(\.elements)
+        let all = [slide, announcement].compactMap { $0 }.flatMap { $0.theme.elements(for: $0.slide) } + props.flatMap(\.elements)
         if all.contains(where: { e in
             guard let src = e.source else { return false }
             if case .media(let m) = src { return FillFeeds.isFeed(m) }
             return true
         }) { until = .distantFuture }
         // Scrolling words never stop.
-        let scrolls = [slide, announcement].compactMap { $0 }.contains { s in s.slide.elements.contains { $0.textStyle(s.theme.text).scroll != nil } }
+        let scrolls = [slide, announcement].compactMap { $0 }.contains { s in s.theme.elements(for: s.slide).contains { $0.textStyle(s.theme.text).scroll != nil } }
             || props.contains { $0.elements.contains { $0.style?.scroll != nil } }
         if scrolls { until = .distantFuture }
         return until
@@ -230,7 +244,7 @@ struct OverlaySlideCanvas: View {
                 if let m = theme.media { OverlayMediaView(media: m) }
             }
             if let bg = slide.background { bg.color }
-            ForEach(slide.elements.filter { !(videosBehind && $0.kind == .media && $0.media?.kind == .video) }) { e in
+            ForEach(theme.elements(for: slide).filter { !(videosBehind && $0.kind == .media && $0.media?.kind == .video) }) { e in
                 ElementView(element: e, theme: theme, live: true)   // live: object fills show their source
             }
         }

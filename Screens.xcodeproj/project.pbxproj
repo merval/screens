@@ -1,0 +1,339 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 71;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01FCFC00913C18520B8E75A8 /* Resources/Bibles in Resources */ = {isa = PBXBuildFile; fileRef = 01179A846891BA5269E7699E /* Resources/Bibles */; };
+		59248D0B9BD1BBF9D577FB27 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = BF7BFF20EC6AD2EBCD42E1AE /* Lottie */; };
+		5A3525FB6931C46507CD84B4 /* Resources/AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 445AFB9A10CBBAE48539A39F /* Resources/AppIcon.icns */; };
+		7F3FB1F99BF4D14473070170 /* Resources/Bible.schema.json in Resources */ = {isa = PBXBuildFile; fileRef = 8695F04BEC22D4B2368A3A4D /* Resources/Bible.schema.json */; };
+		B07B4672A1FAA58B2E994D75 /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = DFB14FBB9E7D095209EC4CFD /* NOTICE */; };
+		C80AA8FF1317FCFC28A1532B /* FreeUseBibleAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 50802F837D978BB2959E6985 /* FreeUseBibleAPI */; };
+		CB1803047126447968F54B0B /* ScreensSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 0790968211D14DEBF3A3BB84 /* ScreensSupport */; };
+		F616EC026A9388933F110D25 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = C693279643B8CD5D248172D9 /* LICENSE */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		01179A846891BA5269E7699E /* Resources/Bibles */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Bibles; sourceTree = "<group>"; };
+		445AFB9A10CBBAE48539A39F /* Resources/AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Resources/AppIcon.icns; sourceTree = "<group>"; };
+		8695F04BEC22D4B2368A3A4D /* Resources/Bible.schema.json */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Bible.schema.json; sourceTree = "<group>"; };
+		946AEA575EB9D674F5405C03 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
+		9CEEC13202AFBF12EE3ABB99 /* Resources/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
+		A8792157CB4F27FB949C035F /* Screens.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Screens.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C693279643B8CD5D248172D9 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		DFB14FBB9E7D095209EC4CFD /* NOTICE */ = {isa = PBXFileReference; lastKnownFileType = text; path = NOTICE; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		878A52FC5FF6A57D50B7B870 /* Sources/CueScreens */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Sources/CueScreens; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C2FFCD06FBE37B042DC2BBB3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CB1803047126447968F54B0B /* ScreensSupport in Frameworks */,
+				C80AA8FF1317FCFC28A1532B /* FreeUseBibleAPI in Frameworks */,
+				59248D0B9BD1BBF9D577FB27 /* Lottie in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0A3E27B8CA818264D75C8D81 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A8792157CB4F27FB949C035F /* Screens.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4813494D137E1631BBA301D5 = {
+			isa = PBXGroup;
+			children = (
+				878A52FC5FF6A57D50B7B870 /* Sources/CueScreens */,
+				9CEEC13202AFBF12EE3ABB99 /* Resources/Info.plist */,
+				946AEA575EB9D674F5405C03 /* Package.swift */,
+				445AFB9A10CBBAE48539A39F /* Resources/AppIcon.icns */,
+				8695F04BEC22D4B2368A3A4D /* Resources/Bible.schema.json */,
+				01179A846891BA5269E7699E /* Resources/Bibles */,
+				C693279643B8CD5D248172D9 /* LICENSE */,
+				DFB14FBB9E7D095209EC4CFD /* NOTICE */,
+				0A3E27B8CA818264D75C8D81 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		34A04005BCAF206EEC990BD9 /* Screens */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1B672BF3DA427763BF644BE3 /* Build configuration list for PBXNativeTarget "Screens" */;
+			buildPhases = (
+				311359423C6C0D478222A53A /* Sources */,
+				C2FFCD06FBE37B042DC2BBB3 /* Frameworks */,
+				CCB84210AD295E9F575C2012 /* Resources */,
+				8A79D7EF929A99D506E15D67 /* Copy available connector */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				878A52FC5FF6A57D50B7B870 /* Sources/CueScreens */,
+			);
+			name = Screens;
+			packageProductDependencies = (
+				0790968211D14DEBF3A3BB84 /* ScreensSupport */,
+				50802F837D978BB2959E6985 /* FreeUseBibleAPI */,
+				BF7BFF20EC6AD2EBCD42E1AE /* Lottie */,
+			);
+			productName = Screens;
+			productReference = A8792157CB4F27FB949C035F /* Screens.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		244210E48437B6556980A702 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = 76F8DEC3DFE0BDB465198890 /* Build configuration list for PBXProject "Screens" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 4813494D137E1631BBA301D5;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				25BF8E1A2393F1108D37029B /* XCLocalSwiftPackageReference "." */,
+				9BBFD9EE2035AF2B1D77CC4D /* XCRemoteSwiftPackageReference "bible-api-swift" */,
+				04DF7707FCFEBAE50D566116 /* XCRemoteSwiftPackageReference "lottie-ios" */,
+			);
+			productRefGroup = 0A3E27B8CA818264D75C8D81 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				34A04005BCAF206EEC990BD9 /* Screens */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CCB84210AD295E9F575C2012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A3525FB6931C46507CD84B4 /* Resources/AppIcon.icns in Resources */,
+				7F3FB1F99BF4D14473070170 /* Resources/Bible.schema.json in Resources */,
+				01FCFC00913C18520B8E75A8 /* Resources/Bibles in Resources */,
+				F616EC026A9388933F110D25 /* LICENSE in Resources */,
+				B07B4672A1FAA58B2E994D75 /* NOTICE in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		8A79D7EF929A99D506E15D67 /* Copy available connector */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Copy available connector";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ -f \"$SRCROOT/Connector/CueScreens.mcpb\" ]; then\n  cp \"$SRCROOT/Connector/CueScreens.mcpb\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/CueScreens.mcpb\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		311359423C6C0D478222A53A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0B0C687DF8B6B8DC790B519C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6C7EFF6369083C8E1F2B1994 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_DEBUG_DYLIB = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				EXECUTABLE_NAME = CueScreens;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					CoreMIDI,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					Network,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.churchfront.cuescreens;
+				PRODUCT_MODULE_NAME = CueScreens;
+				PRODUCT_NAME = Screens;
+			};
+			name = Debug;
+		};
+		73EBF6644258C120893E685D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		DD75E2CB1C510A828AC72D96 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				EXECUTABLE_NAME = CueScreens;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					CoreMIDI,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					Network,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.churchfront.cuescreens;
+				PRODUCT_MODULE_NAME = CueScreens;
+				PRODUCT_NAME = Screens;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1B672BF3DA427763BF644BE3 /* Build configuration list for PBXNativeTarget "Screens" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6C7EFF6369083C8E1F2B1994 /* Debug */,
+				DD75E2CB1C510A828AC72D96 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		76F8DEC3DFE0BDB465198890 /* Build configuration list for PBXProject "Screens" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				73EBF6644258C120893E685D /* Debug */,
+				0B0C687DF8B6B8DC790B519C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		25BF8E1A2393F1108D37029B /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		04DF7707FCFEBAE50D566116 /* XCRemoteSwiftPackageReference "lottie-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/airbnb/lottie-ios.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.6.1;
+			};
+		};
+		9BBFD9EE2035AF2B1D77CC4D /* XCRemoteSwiftPackageReference "bible-api-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/HelloAOLab/bible-api-swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.16.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0790968211D14DEBF3A3BB84 /* ScreensSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 25BF8E1A2393F1108D37029B /* XCLocalSwiftPackageReference "." */;
+			productName = ScreensSupport;
+		};
+		50802F837D978BB2959E6985 /* FreeUseBibleAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9BBFD9EE2035AF2B1D77CC4D /* XCRemoteSwiftPackageReference "bible-api-swift" */;
+			productName = FreeUseBibleAPI;
+		};
+		BF7BFF20EC6AD2EBCD42E1AE /* Lottie */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 04DF7707FCFEBAE50D566116 /* XCRemoteSwiftPackageReference "lottie-ios" */;
+			productName = Lottie;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 244210E48437B6556980A702 /* Project object */;
+}

@@ -1,6 +1,25 @@
 ## Unreleased
+- Migrate Library and Backups to the scrolling Settings page template and shared Library, Backups and Media cards, preserving library, backup and media actions.
+- Let the outer Settings page own the header when page templates are nested, preventing duplicate General and Connections titles while retaining standalone preview headers.
+- Migrate Connections to the scrolling Settings page template and shared section cards, with a Canvas preview that avoids credential reads and model requests.
+- Keep the Settings sidebar highlight synchronized with each selected page by passing the current selection explicitly into its stable rows.
+- Migrate General settings to the scrolling page template and shared section cards, retaining Planning Center section navigation and highlighting the whole card.
+- Add a reusable Settings page template with shared header, width, margins, background and scrolling rules, plus a contained layout for existing forms and split editors.
+- Give every Settings page a shared category and title header, including General, Connections, Library and the Show pages, while retaining Video's header actions and standalone setup headers.
+- Share content boundaries across app windows, sheets, popovers and Canvas previews; keep the Macros split view below the title bar so its search and name fields remain visible.
+- Briefly highlight the requested Settings section after scrolling to it. Repeat visits restart the highlight, and stale timeouts cannot clear a newer request.
+- Keep Planning Center credentials exclusively in Settings. Missing, inaccessible, or rejected credentials in the import window link to General’s Planning Center section instead of showing token fields.
+- Add named Planning Center import previews for connected, not connected, and unavailable credentials, with shared production warning text and no Keychain or service access in Canvas.
+- Add a native Screens Xcode project and shared development scheme with Debug Dylib Support for SwiftUI Canvas, shared package support modules, and a separate test library. Preview the Planning Center import layout without reading credentials or loading services.
+- Add an optional Planning Center import checkbox to create a presentation for each non-song item with one slide per attached image, fitted to the canvas in filename order. Reuse cached downloads and update the same presentation on reimport; leave existing media-cue behavior when unchecked.
+- Show Planning Center item titles, such as Announcements, for attached media cues throughout playlist views. Preserve attachment filenames in tooltips and the media library. Existing imported cue titles appear without reimporting.
+- Display playlist headers as compact, lightly tinted bars with a narrow color accent in the service list and slide area. Run header bars edge to edge while keeping service items inset. Keep text neutral and readable, with light blue as the default accent. Existing Planning Center headers update without reimporting.
+- Planning Center imports suppress macOS keychain dialogs, including file-based keychains; only Settings’ explicit Test action retries interactive access.
 
 ### Added
+- Browse, search, and bulk import the Planning Center song library without a service plan. Reuse stored lyrics, chords and SongSelect text attachments, retain credits and arrangement order, skip existing songs, and report PDF-only or unavailable content.
+- Optionally download Planning Center image and video attachments into the library for offline use. Add selected or sole attachments as non-song playlist cues, play videos once, reuse unchanged files, and report unavailable or ambiguous media.
+- Import ProPresenter .protheme exports and Theme folders as editable multi-object layouts, retaining original layout data, text slots, vector artwork, gradients, media and object builds. Copy included assets into the library, play animated Lottie artwork on displays and video outputs, and report missing media for relinking. Keep linked text layers synchronized and flag approximated build timing and entrance direction.
 - Optionally attach pad audio by song key when importing Planning Center plans, matching filenames in the media library and reporting missing or ambiguous matches.
 - Import attached SongSelect text and ChordPro exports from Planning Center when local songs and arrangement lyrics are unavailable, preserving credits and reporting attachment failures.
 - Organize Import by source with file drops, Planning Center browsing, song search, and grouped results.
@@ -15,6 +34,7 @@
 - Add visible theme choosers with lyric previews, create/edit shortcuts, a default song theme control, and explicit choices to keep custom formatting or apply the theme to all lyrics.
 - Assign an animated speaker lower third to a slide and an output screen, with manual Take and Clear and optional auto-clear.
 ### Fixed
+- Stop repeated Planning Center keychain prompts during view updates and paginated imports. Check saved-credential presence without prompting, reuse credentials in memory for the app session, and retry denied access only from Settings' Test action.
 - Keep the release signing identity when app packaging refreshes the bundled connector.
 - Restore Screens as the app display name, including macOS metadata and the bundled connector.
 - Fix lower-third view initialization with the Swift version used by GitHub Actions.

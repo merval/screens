@@ -140,7 +140,7 @@ struct ShownSlide: Equatable {
     /// Seconds its words take to build out, the longest of its text boxes; 0 when none do.
     var outLength: Double {
         if let lt = lowerThird { return lt.outLength }
-        return slide.elements.filter { $0.kind == .text }.compactMap { e -> Double? in
+        return theme.elements(for: slide).filter { $0.kind == .text }.compactMap { e -> Double? in
             guard let a = e.textStyle(theme.text).animation, a.buildOut else { return nil }
             return a.outLength(units: a.estimatedUnits(e.text))
         }.max() ?? 0

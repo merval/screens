@@ -6,16 +6,18 @@ import AppKit
 /// generated graphics, and Claude for making slides from a song's audio.
 struct ConnectionsSettings: View {
     @State private var connectorNote: String?
-    @State private var claudeKey = Keychain.get(Keychain.anthropic) != nil
+    @State private var claudeKey = !PreviewRuntime.isActive && Keychain.get(Keychain.anthropic) != nil
     @State private var advanced = false
     @State private var model = AssistantPrefs.claudeModel
     @State private var saved = false
 
+    private var connectorReady: Bool { !PreviewRuntime.isActive && Connector.claudeAppReady }
+
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(page: .connections) {
+            SettingsCard(title: "Claude") {
                 LabeledContent("Connector") {
-                    Badge(text: Connector.claudeAppReady ? "Added" : "Not added", tone: Connector.claudeAppReady ? .success : .warning, dot: true)
+                    Badge(text: connectorReady ? "Added" : "Not added", tone: connectorReady ? .success : .warning, dot: true)
                 }
                 HStack {
                     PillButton(title: "Add to Claude", height: Signal.controlMD) { addToClaude() }
@@ -24,13 +26,13 @@ struct ConnectionsSettings: View {
                 if let n = connectorNote { Text(n).font(.caption).foregroundStyle(.secondary) }
                 Text("Run \(AppIdentity.name) from the Claude app on your own Claude account. Claude opens an install window; choose Install. Then ask Claude things like \"build Sunday's service\" and it works in \(AppIdentity.name). When Claude wants to delete something, \(AppIdentity.name) asks you first.")
                     .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("Claude") }
+            }
 
-            Section {
+            SettingsCard(title: "Graphics, with an OpenAI API key") {
                 OpenAIKeyCard()
-            } header: { Text("Graphics, with an OpenAI API key") }
+            }
 
-            Section {
+            SettingsCard(title: "Slides from audio") {
                 if claudeKey {
                     LabeledContent("Claude API key") { Badge(text: "Connected", tone: .success, dot: true) }
                     Button("Remove key") { Keychain.set(Keychain.anthropic, ""); claudeKey = false }
@@ -39,11 +41,12 @@ struct ConnectionsSettings: View {
                 }
                 Text("Optional. When Churchfront Tracks plays a song \(AppIdentity.name) doesn't have, \(AppIdentity.name) can write its slides from the song's audio. That uses a Claude API key, billed to the church's Anthropic account.")
                     .font(.caption).foregroundStyle(.secondary)
-            } header: { Text("Slides from audio") }
+            }
 
-            Section {
-                DisclosureGroup("Advanced: Claude model", isExpanded: $advanced) {
+            SettingsCard(title: "Advanced") {
+                DisclosureGroup("Claude model", isExpanded: $advanced) {
                     TextField("Claude model, for slides from audio", text: $model)
+                        .textFieldStyle(.roundedBorder)
                     HStack {
                         Button("Save") {
                             AssistantPrefs.claudeModel = model.trimmingCharacters(in: .whitespaces)
@@ -54,7 +57,6 @@ struct ConnectionsSettings: View {
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func addToClaude() {
@@ -107,9 +109,6 @@ struct ClaudeKeyCard: View {
             }
             Text("Kept in this Mac's keychain, never in your library or show files.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(Signal.surface))
-        .overlay(RoundedRectangle(cornerRadius: Signal.rMD).stroke(Signal.line))
     }
 
     private func save() {
@@ -124,7 +123,7 @@ struct ClaudeKeyCard: View {
 }
 /// saved, with a Paste key button that reads the clipboard directly.
 struct OpenAIKeyCard: View {
-    @State private var connected = Keychain.get(Keychain.openAI) != nil
+    @State private var connected = !PreviewRuntime.isActive && Keychain.get(Keychain.openAI) != nil
     @State private var key = ""
     @State private var checking = false
     @State private var result: (ok: Bool, message: String)?
@@ -165,9 +164,6 @@ struct OpenAIKeyCard: View {
             }
             Text("Kept in this Mac's keychain, never in your library or show files.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(Signal.surface))
-        .overlay(RoundedRectangle(cornerRadius: Signal.rMD).stroke(Signal.line))
     }
 
     private func save() {
@@ -230,7 +226,7 @@ struct ImageModelPicker: View {
     }
 
     private func load() async {
-        guard let key = Keychain.get(Keychain.openAI) else { return }
+        guard !PreviewRuntime.isActive, let key = Keychain.get(Keychain.openAI) else { return }
         loading = true
         defer { loading = false }
         var req = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
@@ -247,3 +243,10 @@ struct ImageModelPicker: View {
         note = models.isEmpty ? "This key doesn't list any image models. Check the project's model access at platform.openai.com." : nil
     }
 }
+
+#if DEBUG
+#Preview("Connections Settings") {
+    ScreensPreview { ConnectionsSettings() }
+        .frame(width: 900, height: 720)
+}
+#endif
