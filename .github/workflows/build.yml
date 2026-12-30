@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   build:
-    # macOS 26: the app uses the macOS 26 SDK (SpeechAnalyzer for the guide track and lyric timing, behind
-    # @available checks), so the runner needs Xcode 26. The app still runs on macOS 14 and later.
-    runs-on: macos-26
+    # Keep the macOS 26 SDK for SpeechAnalyzer and use the Intel runner pool after hosted Arm64 jobs failed to start.
+    # https://github.com/actions/runner-images#available-images
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
