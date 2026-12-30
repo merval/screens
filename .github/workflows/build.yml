@@ -19,7 +19,8 @@ jobs:
     # Keep the macOS 26 SDK for SpeechAnalyzer and use the Intel runner pool after hosted Arm64 jobs failed to start.
     # https://github.com/actions/runner-images#available-images
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    # A clean Intel build took about 30 minutes through packaging and runner cleanup.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Validate release version
