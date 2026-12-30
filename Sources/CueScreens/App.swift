@@ -187,7 +187,8 @@ final class KeyControl {
 
     func install() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            MainActor.assumeIsolated { KeyControl.shared.handle(event) ? nil : event }
+            let handled = MainActor.assumeIsolated { KeyControl.shared.handle(event) }
+            return handled ? nil : event
         }
     }
 

@@ -204,6 +204,9 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				// Screens has no App Intents. See Swift Build's AppIntentsMetadataTaskProducer.
+				// https://github.com/swiftlang/swift-build/blob/main/Sources/SWBApplePlatform/AppIntentsMetadataTaskProducer.swift
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -253,6 +256,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",

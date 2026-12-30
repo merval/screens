@@ -403,7 +403,10 @@ enum ToolSelfTest {
                 live.perform(.triggerSlide(presentation: songs[0].id, index: 0))
                 ui.sidebar = .library
                 try? await Task.sleep(nanoseconds: 500_000_000)
-                func fields(_ v: NSView) -> [NSTextField] { (v as? NSTextField).map { [$0] } ?? [] + v.subviews.flatMap(fields) }
+                @MainActor func fields(_ v: NSView) -> [NSTextField] {
+                    if let field = v as? NSTextField { return [field] }
+                    return v.subviews.flatMap(fields)
+                }
                 let box = fields(w.contentView!).last { $0.isEditable }
                 if let box { w.makeFirstResponder(box) }
                 try? await Task.sleep(nanoseconds: 200_000_000)
@@ -411,7 +414,7 @@ enum ToolSelfTest {
                 let took1 = arrow(124)
                 r["empty_box_right"] = ["handled": took1, "live_index": live.slide?.index ?? -1]
                 // 2. Something typed in the box: the arrows edit the text.
-                (w.firstResponder as? NSTextView)?.insertText("hello")
+                (w.firstResponder as? NSTextView)?.insertText("hello", replacementRange: NSRange(location: NSNotFound, length: 0))
                 let took2 = arrow(124)
                 r["typed_box_right"] = ["handled": took2, "live_index": live.slide?.index ?? -1]
                 (w.firstResponder as? NSTextView)?.string = ""

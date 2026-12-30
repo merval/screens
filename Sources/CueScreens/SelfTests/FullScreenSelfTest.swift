@@ -10,6 +10,7 @@ import AppKit
 /// and writes the counts. Library copy only; quits when done.
 @MainActor
 enum FullScreenSelfTest {
+    @MainActor
     final class Counts { var resize = 0, enter = 0, exit = 0, space = 0, screens = 0 }
 
     static func runIfAsked() {
@@ -38,11 +39,11 @@ enum FullScreenSelfTest {
         let c = Counts()
         let nc = NotificationCenter.default
         let tokens: [NSObjectProtocol] = [
-            nc.addObserver(forName: NSWindow.didResizeNotification, object: w, queue: .main) { _ in c.resize += 1 },
-            nc.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: w, queue: .main) { _ in c.enter += 1 },
-            nc.addObserver(forName: NSWindow.didExitFullScreenNotification, object: w, queue: .main) { _ in c.exit += 1 },
-            nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in c.screens += 1 },
-            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in c.space += 1 },
+            nc.addObserver(forName: NSWindow.didResizeNotification, object: w, queue: .main) { _ in MainActor.assumeIsolated { c.resize += 1 } },
+            nc.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: w, queue: .main) { _ in MainActor.assumeIsolated { c.enter += 1 } },
+            nc.addObserver(forName: NSWindow.didExitFullScreenNotification, object: w, queue: .main) { _ in MainActor.assumeIsolated { c.exit += 1 } },
+            nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { c.screens += 1 } },
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { c.space += 1 } },
         ]
         defer { tokens.forEach { nc.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) } }
         let before = w.frame

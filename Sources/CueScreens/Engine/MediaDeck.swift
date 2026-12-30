@@ -10,6 +10,7 @@ import Foundation
 final class MediaDeck {
     static let shared = MediaDeck()
 
+    @MainActor
     final class Slot {
         let player = AVPlayer()
         let feed = VideoFeed()
@@ -153,6 +154,7 @@ final class MediaDeck {
 final class ElementPlayers {
     static let shared = ElementPlayers()
 
+    @MainActor
     final class Entry {
         let player = AVPlayer()
         let feed = VideoFeed()

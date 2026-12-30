@@ -1,5 +1,6 @@
 import Foundation
 import LocalAuthentication
+import ScreensCompatibility
 import Security
 
 /// API keys live in the login keychain, never in the library or show.json.
@@ -15,9 +16,9 @@ enum Keychain {
         accessLock.lock()
         defer { accessLock.unlock() }
         var previous = DarwinBoolean(true)
-        guard SecKeychainGetUserInteractionAllowed(&previous) == errSecSuccess,
-              SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else { return unavailable }
-        defer { SecKeychainSetUserInteractionAllowed(previous.boolValue) }
+        guard screensGetKeychainInteraction(&previous) == errSecSuccess,
+              screensSetKeychainInteraction(false) == errSecSuccess else { return unavailable }
+        defer { screensSetKeychainInteraction(previous.boolValue) }
         return body()
     }
 

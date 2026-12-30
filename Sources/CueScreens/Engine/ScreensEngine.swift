@@ -572,7 +572,7 @@ final class ScreensEngineLink {
 
     /// Any guard or engine of this executable still running (one from an earlier build, or
     /// one that didn't answer): guards first, so nothing starts the engine again. Up to 3 s.
-    static func stopStragglers() {
+    nonisolated static func stopStragglers() {
         let exe = Bundle.main.executablePath ?? CommandLine.arguments[0]
         func running() -> [(pid_t, Bool)] {
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axww", "-o", "pid=,command="]

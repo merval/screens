@@ -72,18 +72,23 @@ final class SoftLoop: @unchecked Sendable {
     }
 
     private func work() async {
-        while true {
-            lock.lock()
-            guard !waiting.isEmpty else { working = false; lock.unlock(); return }
-            let (path, out) = waiting.removeFirst()
-            lock.unlock()
+        while let (path, out) = lock.withLock({ () -> (String, URL)? in
+            guard !waiting.isEmpty else {
+                working = false
+                return nil
+            }
+            return waiting.removeFirst()
+        }) {
             await render(path, to: out)
         }
     }
 
     private func render(_ path: String, to out: URL) async {
         let ok = await Self.makeSoftLoop(src: URL(fileURLWithPath: path), out: out, fade: Self.fade)
-        lock.lock(); rendering.remove(path); if ok { ready[path] = out.path }; lock.unlock()
+        lock.withLock {
+            rendering.remove(path)
+            if ok { ready[path] = out.path }
+        }
         let name = (path as NSString).lastPathComponent
         await MainActor.run {
             Live.shared.log(ok ? "Soft loop ready: \(name) (used from its next start)" : "Soft loop: couldn't make \(name); it plays as it is")

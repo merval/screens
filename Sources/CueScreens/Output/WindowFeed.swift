@@ -150,10 +150,11 @@ final class WindowFeed: NSObject, @unchecked Sendable, SCStreamOutput, SCStreamD
         let s = SCStream(filter: filter, configuration: config, delegate: self)
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await s.startCapture()
-        lock.lock()
-        let stillWanted = generation == gen
-        if stillWanted { stream = s }
-        lock.unlock()
+        let stillWanted = lock.withLock {
+            guard generation == gen else { return false }
+            stream = s
+            return true
+        }
         if !stillWanted { try? await s.stopCapture() }
     }
 

@@ -126,9 +126,9 @@ final class LightsShareOutputs {
         let nc = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             nc.addObserver(forName: name, object: nil, queue: .main) { note in
-                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                guard app?.bundleIdentifier == Self.cueLightsBundleID else { return }
                 MainActor.assumeIsolated {
+                    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                    guard app?.bundleIdentifier == Self.cueLightsBundleID else { return }
                     let me = LightsShareOutputs.shared
                     me.sync(screens: me.asked)
                     if !Self.cueLightsRunning { Live.shared.log("Churchfront Lights closed: sharing stopped until it opens again") }
