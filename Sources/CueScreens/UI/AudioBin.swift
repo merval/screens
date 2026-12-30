@@ -291,6 +291,8 @@ struct AudioBin: View {
             Text(t.name.replacingOccurrences(of: "." + (t.path as NSString).pathExtension, with: ""))
                 .font(Signal.sans(12, isOn ? .semibold : .regular)).lineLimit(1)
                 .foregroundStyle(isOn ? Signal.ink : Signal.inkMuted)
+                // Keep the native pickup point while previewing only the filename.
+                .slideCommand(SlideCommand(title: t.name, media: t))
             Spacer(minLength: 8)
             Text(library.duration(t).map(MediaLibrary.time) ?? "").font(Signal.mono(11)).foregroundStyle(Signal.inkSubtle).frame(width: 56, alignment: .trailing)
         }
@@ -298,7 +300,6 @@ struct AudioBin: View {
         .background(isOn ? Signal.accentSoft.opacity(0.5) : .clear)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { Live.shared.perform(.playMedia(t)) }
-        .slideCommand(SlideCommand(title: t.name, media: t))
         .help("Double-click to play this track now")
         .contextMenu {
             Button("Play now") { Live.shared.perform(.playMedia(t)) }
