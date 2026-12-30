@@ -339,7 +339,7 @@ struct AudioBin: View {
         store.editShow { s in if let i = s.audioPlaylists.firstIndex(where: { $0.id == id }) { body(&s.audioPlaylists[i]) } }
     }
 
-    private func addTracks(_ id: UUID, _ refs: [MediaRef]) -> Bool {
+    @discardableResult private func addTracks(_ id: UUID, _ refs: [MediaRef]) -> Bool {
         let audio = refs.filter { $0.kind == .audio }.map { r -> MediaRef in var t = r; t.id = UUID(); t.loop = false; return t }
         guard !audio.isEmpty else { return false }
         edit(id) { $0.tracks += audio }

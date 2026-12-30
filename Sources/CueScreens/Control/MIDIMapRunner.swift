@@ -62,7 +62,7 @@ enum MIDIMapRunner {
             ui.itemIndex = n - 1
             ui.playlistScroll = pl.items[n - 1].id
         case .triggerSlide:
-            if let pl = currentPlaylist, let i = itemIndex, pl.items.indices.contains(i), case .presentation(let pid) = pl.items[i].kind {
+            if let pl = currentPlaylist, let i = itemIndex, pl.items.indices.contains(i), case .presentation = pl.items[i].kind {
                 act(.triggerPlaylistItem(playlist: pl.id, item: i, slide: n - 1))
             } else if let pid = UIState.shared.presentationID {
                 act(.triggerSlide(presentation: pid, index: n - 1))

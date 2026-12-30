@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         // Native Xcode app target reuses the package's bridge and identity modules.
-        .library(name: "ScreensSupport", targets: ["ScreensIdentity", "DeckLinkBridge", "NDIBridge"]),
+        .library(name: "ScreensSupport", targets: ["ScreensIdentity", "DeckLinkBridge", "NDIBridge", "ScreensCompatibility"]),
         .executable(name: "CueScreens", targets: ["CueScreens"]),
         .executable(name: "cuescreens-mcp", targets: ["CueScreensMCP"]),
     ],
@@ -33,9 +33,10 @@ let package = Package(
         ),
         // NDI in and out, by loading the NDI runtime at run time (no SDK to build).
         .target(name: "NDIBridge", path: "Sources/NDIBridge"),
+        .target(name: "ScreensCompatibility", linkerSettings: [.linkedFramework("CoreImage"), .linkedFramework("Security")]),
         .executableTarget(
             name: "CueScreens",
-            dependencies: ["DeckLinkBridge", "NDIBridge", "ScreensIdentity", .product(name: "FreeUseBibleAPI", package: "bible-api-swift"), .product(name: "Lottie", package: "lottie-ios")],
+            dependencies: ["DeckLinkBridge", "NDIBridge", "ScreensIdentity", "ScreensCompatibility", .product(name: "FreeUseBibleAPI", package: "bible-api-swift"), .product(name: "Lottie", package: "lottie-ios")],
             path: "Sources/CueScreens",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [

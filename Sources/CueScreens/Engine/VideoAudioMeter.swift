@@ -24,6 +24,7 @@ final class VideoAudioMeter: @unchecked Sendable {
 
     /// Taps the item's first audio track, once its tracks are known. A video
     /// with no sound is left as it is.
+    @MainActor
     func attach(to item: AVPlayerItem, asset: AVAsset) {
         Task {
             guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
@@ -32,7 +33,7 @@ final class VideoAudioMeter: @unchecked Sendable {
             params.audioTapProcessor = tap
             let mix = AVMutableAudioMix()
             mix.inputParameters = [params]
-            await MainActor.run { item.audioMix = mix }
+            item.audioMix = mix
         }
     }
 

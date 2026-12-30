@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import ScreensCompatibility
 import Security
 
 @MainActor
@@ -31,17 +32,17 @@ enum PlanningCenterCredentialsSelfTest {
 
         // Exercise the real macOS legacy interaction switch, not only a mock credential reader.
         var before = DarwinBoolean(true)
-        let beforeStatus = SecKeychainGetUserInteractionAllowed(&before)
+        let beforeStatus = screensGetKeychainInteraction(&before)
         let suppressed = Keychain.withoutInteraction(unavailable: false) {
             var state = DarwinBoolean(true)
-            return SecKeychainGetUserInteractionAllowed(&state) == errSecSuccess && !state.boolValue
+            return screensGetKeychainInteraction(&state) == errSecSuccess && !state.boolValue
                 && Keychain.withoutInteraction(unavailable: false) {
                     var nested = DarwinBoolean(true)
-                    return SecKeychainGetUserInteractionAllowed(&nested) == errSecSuccess && !nested.boolValue
+                    return screensGetKeychainInteraction(&nested) == errSecSuccess && !nested.boolValue
                 }
         }
         var after = DarwinBoolean(false)
-        let afterStatus = SecKeychainGetUserInteractionAllowed(&after)
+        let afterStatus = screensGetKeychainInteraction(&after)
         check("pco.credentials.legacyInteractionSuppressed", beforeStatus == errSecSuccess && suppressed)
         check("pco.credentials.legacyInteractionRestored", afterStatus == errSecSuccess && before.boolValue == after.boolValue)
 
@@ -92,26 +93,24 @@ enum PlanningCenterCredentialsSelfTest {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("screens-keychain-" + UUID().uuidString + ".keychain-db").path
         let password = UUID().uuidString
         var keychain: SecKeychain?
-        let created = password.withCString {
-            SecKeychainCreate(path, UInt32(password.utf8.count), $0, false, nil, &keychain)
-        }
+        let created = screensCreateTestKeychain(path, password, &keychain)
         guard created == errSecSuccess, let keychain else {
             check("pco.credentials.lockedKeychainNoDialog", false)
             return
         }
-        defer {
-            password.withCString { pointer in
-                _ = SecKeychainUnlock(keychain, UInt32(password.utf8.count), pointer, true)
-            }
-            SecKeychainDelete(keychain)
-        }
-        var item: SecKeychainItem?
-        let added = SecKeychainAddGenericPassword(keychain, 7, "fixture", 7, "fixture", 7, "fixture", &item)
-        guard item != nil else {
+        defer { screensDeleteTestKeychain(keychain, password) }
+        let fixture: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "fixture",
+            kSecAttrAccount as String: "fixture",
+            kSecValueData as String: Data("fixture".utf8),
+            kSecUseKeychain as String: keychain,
+        ]
+        guard SecItemAdd(fixture as CFDictionary, nil) == errSecSuccess else {
             check("pco.credentials.lockedKeychainNoDialog", false)
             return
         }
-        let locked = SecKeychainLock(keychain)
+        let locked = screensLockTestKeychain(keychain)
         let start = Date()
         let status = Keychain.withoutInteraction(unavailable: errSecParam) {
             let query: [String: Any] = [
@@ -125,7 +124,7 @@ enum PlanningCenterCredentialsSelfTest {
             var value: AnyObject?
             return SecItemCopyMatching(query as CFDictionary, &value)
         }
-        check("pco.credentials.lockedKeychainNoDialog", added == errSecSuccess && locked == errSecSuccess
+        check("pco.credentials.lockedKeychainNoDialog", locked == errSecSuccess
               && (status == errSecInteractionNotAllowed || status == errSecInteractionRequired || status == errSecAuthFailed)
               && Date().timeIntervalSince(start) < 2)
     }

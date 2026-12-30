@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import ScreensCompatibility
 
 /// The one place a picture is fitted, moved, flipped, colored and blurred
 ///. Images go through it once and are cached; videos go through it
@@ -52,7 +53,7 @@ enum MediaFilter {
         return img.cropped(to: CGRect(origin: .zero, size: size))
     }
 
-    private static let colorSwapKernel = CIColorKernel(source: """
+    private static let colorSwapKernel = screensColorKernel("""
         kernel vec4 replaceColor(__sample pixel, vec3 oldColor, vec3 newColor, float tolerance) {
             vec4 color = unpremultiply(pixel);
             float blend = 1.0 - smoothstep(tolerance, tolerance + 0.05, distance(color.rgb, oldColor));
