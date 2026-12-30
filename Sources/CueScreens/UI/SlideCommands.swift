@@ -81,7 +81,9 @@ extension Store {
 extension View {
     /// Makes this draggable onto a slide.
     func slideCommand(_ c: SlideCommand) -> some View {
-        draggable(c) { CommandChip(title: c.title, icon: CommandChip.icon(for: c)) }
+        // The native preview preserves the pickup point within the source. Replacing
+        // a wide audio row with a small chip can offset the image from the pointer.
+        draggable(c)
     }
 
     /// A slide that takes dropped commands, lit while one hovers over it.
@@ -93,7 +95,7 @@ extension View {
     }
 }
 
-/// The little label shown while dragging, and on a slide for each action.
+/// The little label shown on a slide for each action.
 struct CommandChip: View {
     var title: String
     var icon: String

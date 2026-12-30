@@ -109,6 +109,7 @@ enum BugfixSelfTest {
             await usageTest1018(check)
             slideMoves(check)
             await inlineArrangements(check)
+            await audioCommandDrag(check)
             namedFiles(check)
             backupsAndMedia(check)
             libraryLocation(check)
@@ -156,6 +157,32 @@ enum BugfixSelfTest {
         check("playlistScroll.disappearanceCancels", !navigation.isCurrent(reopened))
         try? await Task.sleep(nanoseconds: 20_000_000)
         check("playlistScroll.browsingSkipsCallbacks", destinations == ["latest"])
+    }
+
+    private static func audioCommandDrag(_ check: (String, Bool) -> Void) async {
+        // The native drag preview must keep the same transferable audio payload.
+        let audio = MediaRef(path: "/tmp/screens-drag-pad.wav", kind: .audio, loop: true)
+        let command = SlideCommand(title: audio.name, media: audio)
+        let provider = NSItemProvider()
+        let data = try? JSONEncoder().encode(command)
+        provider.registerDataRepresentation(forTypeIdentifier: "com.churchfront.cuescreens.command", visibility: .ownProcess) { done in
+            done(data, nil)
+            return nil
+        }
+        let transferred: SlideCommand? = await withCheckedContinuation { continuation in
+            _ = provider.loadTransferable(type: SlideCommand.self) { result in
+                continuation.resume(returning: try? result.get())
+            }
+        }
+        check("audioDrag.payload", transferred?.media == audio && transferred?.title == command.title)
+        var slide = Slide.text("Example words")
+        let elements = slide.elements
+        let background = MediaRef(path: "/tmp/screens-drag-background.png", kind: .image)
+        slide.media = background
+        transferred?.apply(to: &slide)
+        check("audioDrag.attachesAudio", slide.audio?.path == audio.path && slide.audio?.loop == true &&
+              slide.audio?.id != audio.id)
+        check("audioDrag.preservesSlide", slide.elements == elements && slide.media == background && slide.actions.isEmpty)
     }
 
     private static func inlineArrangements(_ check: (String, Bool) -> Void) async {
