@@ -277,7 +277,7 @@ final class AudioDeck {
             core.cancelRamp(n)
             n.stop()
             n.volume = 1
-            Self.schedule(f, on: n, loop: loop, gen: gen, queue: core.queue, from: start)
+            Self.schedule(f, player: core.active, loop: loop, gen: gen, core: core, from: start)
             if !wasPaused { n.play() }
         }
     }
@@ -298,11 +298,11 @@ final class AudioDeck {
         file = nil; offset = 0; paused = false
         Live.shared.audio = nil
         on { core in
-            let n = core.nodes[core.active]
-            Self.ramp(n, from: n.volume, to: 0, over: fade, core: core) {
+            let player = core.active
+            Self.ramp(player, from: core.nodes[player].volume, to: 0, over: fade, core: core) {
                 Task { @MainActor in
                     guard AudioDeck.shared.generation == gen else { return }
-                    core.queue.async { n.stop() }
+                    core.queue.async { core.nodes[player].stop() }
                 }
             }
         }
@@ -325,17 +325,18 @@ final class AudioDeck {
         Live.shared.audio = m
         startTick()
         on { core in
-            let old = core.nodes[core.active]
-            core.active = 1 - core.active
+            let previous = core.active
+            let old = core.nodes[previous]
+            core.active = 1 - previous
             let n = core.nodes[core.active]
             core.cancelRamp(n)               // an older fade on this player must not touch the new track
             n.stop()
             n.volume = crossfade ? 0 : 1
-            Self.schedule(f, on: n, loop: loop, gen: gen, queue: core.queue)
+            Self.schedule(f, player: core.active, loop: loop, gen: gen, core: core)
             n.play()
             if crossfade {
-                Self.ramp(n, from: 0, to: 1, over: fade, core: core) {}
-                Self.ramp(old, from: old.volume, to: 0, over: fade, core: core) { old.stop() }
+                Self.ramp(core.active, from: 0, to: 1, over: fade, core: core) {}
+                Self.ramp(previous, from: old.volume, to: 0, over: fade, core: core) { core.nodes[previous].stop() }
             } else {
                 core.cancelRamp(old)
                 old.stop()
@@ -343,17 +344,21 @@ final class AudioDeck {
         }
     }
 
-    /// The track on `n`, from frame `start` (a seek) or the top; at its end it loops, plays the playlist's
-    /// next track, or stops.
-    nonisolated private static func schedule(_ f: AVAudioFile, on n: AVAudioPlayerNode, loop: Bool, gen: Int, queue: DispatchQueue,
+    /// Schedule the track by player index so the completion can get the node on its engine queue.
+    nonisolated private static func schedule(_ f: AVAudioFile, player: Int, loop: Bool, gen: Int, core: Core,
                                              from start: AVAudioFramePosition = 0) {
-        let done: @Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void = { _ in
+        let n = core.nodes[player]
+        let done: @Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void = { [weak core] _ in
+            guard let core else { return }
             Task { @MainActor in
                 let deck = AudioDeck.shared
                 guard deck.generation == gen else { return }
                 if loop {
                     deck.startedAt = Date(); deck.offset = 0
-                    queue.async { f.framePosition = 0; schedule(f, on: n, loop: true, gen: gen, queue: queue) }
+                    core.queue.async {
+                        f.framePosition = 0
+                        schedule(f, player: player, loop: true, gen: gen, core: core)
+                    }
                 } else if deck.playlistID != nil {
                     deck.next()
                 } else {
@@ -373,8 +378,9 @@ final class AudioDeck {
     /// Volume over time, twenty steps a second, on the engine's queue. A later fade or track on the
     /// same player cancels this one (its steps and `done` are dropped), so a fade still running from a
     /// stop or crossfade a moment ago can't silence, or stop, the music that has since started there.
-    nonisolated private static func ramp(_ n: AVAudioPlayerNode, from a: Float, to b: Float, over seconds: Double,
+    nonisolated private static func ramp(_ player: Int, from a: Float, to b: Float, over seconds: Double,
                                          core: Core, done: @escaping @Sendable () -> Void) {
+        let n = core.nodes[player]
         core.cancelRamp(n)
         let id = ObjectIdentifier(n)
         let token = core.rampTokens[id] ?? 0
@@ -383,7 +389,7 @@ final class AudioDeck {
         for i in 1...steps {
             core.queue.asyncAfter(deadline: .now() + seconds * Double(i) / Double(steps)) {
                 guard core.rampTokens[id] == token else { return }
-                n.volume = a + (b - a) * Float(i) / Float(steps)
+                core.nodes[player].volume = a + (b - a) * Float(i) / Float(steps)
                 if i == steps { done() }
             }
         }
