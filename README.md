@@ -101,7 +101,19 @@ For editor validation, add `"$schema": "../Bible.schema.json"` to the translatio
 ```sh
 swift build                      # debug build, self-tests included
 Tools/make_app.sh release        # makes "Release/Screens.app"
+Tools/make_dmg.sh                # builds a fresh app and a compressed disk image
 ```
+
+For a local beta, run `Tools/make_dmg.sh` and share the DMG in `Release/`
+alongside the SHA-256 checksum printed by the script. The filename includes
+the version and architecture. Choose `arm64` for Apple silicon, `x86_64` for
+Intel, or `universal` for both. Rebuilding replaces the same version and
+architecture. The script leaves an existing `Release/Screens.app` alone.
+
+Open the DMG, drag Screens onto Applications, eject the image, then launch
+Screens from Applications. This local build is not notarized. macOS may block
+the first launch. See [Apple’s guidance](https://support.apple.com/en-us/102445)
+before opening a downloaded beta.
 
 Blackmagic DeckLink output needs Blackmagic's Desktop Video SDK headers, which are not included. See
 [`Vendor/DeckLinkSDK/README.md`](Vendor/DeckLinkSDK/README.md). Without them the app builds and runs, and DeckLink
