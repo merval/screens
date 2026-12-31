@@ -50,9 +50,9 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        ScreensSidebarLayout(sizing: .fixed(220)) {
             sidebar
-            Rectangle().fill(Signal.line).frame(width: 1)
+        } detail: {
             Group {
                 SettingsPage(page: page, layout: .contained, actions: {
                     if page == .video { ScreenSetupControls() }
@@ -70,10 +70,6 @@ struct SettingsView: View {
                     }
                 }
             }
-            // The page takes what's left beside the sidebar and never pushes it off the window.
-            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .clipped()
-            .layoutPriority(1)
         }
         .font(Brand.font(13))
         .background(Signal.bg)
@@ -92,7 +88,6 @@ struct SettingsView: View {
             Spacer()
         }
         .padding(.horizontal, 8)
-        .frame(width: 220)
         .background(Signal.surface)
     }
 

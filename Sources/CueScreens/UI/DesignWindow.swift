@@ -23,8 +23,12 @@ final class DesignWindow {
     var previewStart: Date? = nil
     @ObservationIgnored var opener: OpenWindowAction?
 
+    func select(_ pick: Pick) {
+        self.pick = pick.resolved
+    }
+
     static func open(_ pick: Pick? = nil) {
-        if let pick { shared.pick = pick.resolved }
+        if let pick { shared.select(pick) }
         shared.opener?(id: "design")
     }
 }
@@ -45,33 +49,12 @@ extension DesignWindow.Pick {
 
 struct DesignView: View {
     @Bindable var design = DesignWindow.shared
-    var store = Store.shared
 
     var body: some View {
-        HSplitView {
-            DesignSidebar().frame(minWidth: 240, idealWidth: 290, maxWidth: .infinity)
-            Group {
-                switch design.pick {
-                case .look(let id):
-                    if let i = store.show.looks.firstIndex(where: { $0.id == id }) {
-                        LookEditor(look: store.showBinding.looks[i])
-                    } else { empty("Choose a look, or add one with +") }
-                case .themes(let id):
-                    if let i = store.show.themes.firstIndex(where: { $0.id == id }) {
-                        ThemeEditor(theme: store.showBinding.themes[i])
-                    } else { empty("Choose a theme, or add one with +") }
-                case .stage(let id):
-                    if let i = store.show.stageLayouts.firstIndex(where: { $0.id == id }) {
-                        StageDesigner(layout: store.showBinding.stageLayouts[i])
-                    } else { empty("Choose a stage layout, or add one with +") }
-                case .lowerThird(let id):
-                    if let i = store.show.lowerThirds.firstIndex(where: { $0.id == id }) {
-                        LowerThirdEditor(design: store.showBinding.lowerThirds[i])
-                    } else { empty("Add a lower third with +, then choose it on a screen in a look") }
-                }
-            }
-            .frame(minWidth: 700, maxWidth: .infinity, maxHeight: .infinity)
-            .layoutPriority(1)
+        ScreensSidebarLayout(sizing: .resizable(minimum: 240, ideal: 290, maximum: 360), detailMinimumWidth: 700) {
+            DesignSidebar()
+        } detail: {
+            DesignDetail()
         }
         .background(Signal.bg)
         .screensContentArea()
@@ -79,6 +62,35 @@ struct DesignView: View {
         .font(Signal.body)
         .tint(Signal.accent)
         .onAppear { design.pick = design.pick.resolved }
+    }
+}
+
+/// Shared editor content for the design window and the main workspace's center column.
+struct DesignDetail: View {
+    @Bindable var design = DesignWindow.shared
+    private var store = Store.shared
+
+    var body: some View {
+        Group {
+            switch design.pick {
+            case .look(let id):
+                if let i = store.show.looks.firstIndex(where: { $0.id == id }) {
+                    LookEditor(look: store.showBinding.looks[i])
+                } else { empty("Choose a look, or add one with +") }
+            case .themes(let id):
+                if let i = store.show.themes.firstIndex(where: { $0.id == id }) {
+                    ThemeEditor(theme: store.showBinding.themes[i])
+                } else { empty("Choose a theme, or add one with +") }
+            case .stage(let id):
+                if let i = store.show.stageLayouts.firstIndex(where: { $0.id == id }) {
+                    StageDesigner(layout: store.showBinding.stageLayouts[i])
+                } else { empty("Choose a stage layout, or add one with +") }
+            case .lowerThird(let id):
+                if let i = store.show.lowerThirds.firstIndex(where: { $0.id == id }) {
+                    LowerThirdEditor(design: store.showBinding.lowerThirds[i])
+                } else { empty("Add a lower third with +, then choose it on a screen in a look") }
+            }
+        }
     }
 
     private func empty(_ text: String) -> some View {
@@ -95,7 +107,7 @@ struct DesignSidebar: View {
     @State private var deleting: DesignWindow.Pick?
 
     var body: some View {
-        List(selection: Binding<DesignWindow.Pick?>(get: { design.pick }, set: { if let p = $0 { design.pick = p } })) {
+        List(selection: Binding<DesignWindow.Pick?>(get: { design.pick }, set: { if let p = $0 { design.select(p) } })) {
             Section {
                 ForEach(store.show.looks) { l in
                     HStack(spacing: 6) {
@@ -347,15 +359,16 @@ struct ThemeEditor: View {
         // One split only (the window's): a split inside a split shared its width badly and clipped the preview.
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    TextField("Name", text: $theme.name).textFieldStyle(.plain).font(Signal.sans(20, .bold))
-                        .frame(minWidth: 180).layoutPriority(1)
-                    Spacer()
-                    Picker("Preview", selection: $design.sample) {
-                        ForEach(PresentationKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        themeNameField
+                        Spacer()
+                        samplePicker.pickerStyle(.segmented).fixedSize()
                     }
-                    .pickerStyle(.segmented).fixedSize()
-                    .help("What the preview shows")
+                    VStack(alignment: .leading, spacing: 10) {
+                        themeNameField
+                        samplePicker.pickerStyle(.menu)
+                    }
                 }
                 ThemeCanvas(theme: $theme, sample: design.sample, previewStart: design.previewStart)
                     .aspectRatio(16 / 9, contentMode: .fit)
@@ -379,6 +392,21 @@ struct ThemeEditor: View {
             .frame(width: 310)
             .background(Brand.panel)
         }
+    }
+
+    private var themeNameField: some View {
+        TextField("Name", text: $theme.name)
+            .textFieldStyle(.plain)
+            .font(Signal.sans(20, .bold))
+            .frame(minWidth: 180)
+            .layoutPriority(1)
+    }
+
+    private var samplePicker: some View {
+        Picker("Preview", selection: $design.sample) {
+            ForEach(PresentationKind.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .help("What the preview shows")
     }
 
     /// Which types this theme is the default for, as switches, and who picked it on their own.
@@ -753,6 +781,16 @@ struct StageDesigner: View {
 }
 
 #if DEBUG
+#Preview("Themes window") {
+    ScreensPreview { DesignView() }
+        .frame(width: 1320, height: 860)
+}
+
+#Preview("Themes window · Minimum size") {
+    ScreensPreview { DesignView() }
+        .frame(width: 980, height: 620)
+}
+
 #Preview("Theme designer") {
     ScreensPreview { ThemeEditor(theme: Store.shared.showBinding.themes[0]) }
         .frame(width: 1080, height: 760)

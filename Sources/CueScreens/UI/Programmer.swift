@@ -145,7 +145,7 @@ struct DrawerMacroTile: View {
 // MARK: - Looks
 
 struct LooksSidebar: View {
-    @Bindable var ui = UIState.shared
+    @Bindable var design = DesignWindow.shared
     var store = Store.shared
 
     var body: some View {
@@ -153,26 +153,25 @@ struct LooksSidebar: View {
             VStack(alignment: .leading, spacing: 2) {
                 SectionLabel("Looks").padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
                 ForEach(store.show.looks) { l in
-                    row(l.name, trailing: l.id == store.currentLook.id ? "live" : nil, selected: ui.lookCell?.look == l.id) {
-                        let screen = ui.lookCell?.screen ?? store.show.screens.first(where: \.enabled)?.id
-                        if let screen { ui.lookCell = .init(look: l.id, screen: screen) }
+                    row(l.name, trailing: l.id == store.currentLook.id ? "live" : nil, selected: design.pick == .look(l.id)) {
+                        design.select(.look(l.id))
                     }
                 }
                 Button { addLook() } label: { Label("Add a look", systemImage: "plus") }
                     .buttonStyle(.borderless).font(Signal.sans(12, .semibold)).padding(.horizontal, 14).padding(.vertical, 6)
                 SectionLabel("Themes").padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 4)
                 ForEach(store.show.themes) { t in
-                    row(t.name, trailing: nil, selected: false) { DesignWindow.open(.themes(t.id)) }
+                    row(t.name, trailing: nil, selected: design.pick == .themes(t.id)) { design.select(.themes(t.id)) }
                 }
                 SectionLabel("Stage layouts").padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 4)
                 ForEach(store.show.stageLayouts) { st in
-                    row(st.name, trailing: nil, selected: false) { DesignWindow.open(.stage(st.id)) }
+                    row(st.name, trailing: nil, selected: design.pick == .stage(st.id)) { design.select(.stage(st.id)) }
                 }
                 if !store.show.lowerThirds.isEmpty {
                     SectionLabel("Lower thirds").padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 4)
                 }
                 ForEach(store.show.lowerThirds) { lt in
-                    row(lt.name, trailing: nil, selected: false) { DesignWindow.open(.lowerThird(lt.id)) }
+                    row(lt.name, trailing: nil, selected: design.pick == .lowerThird(lt.id)) { design.select(.lowerThird(lt.id)) }
                 }
             }
             .padding(.bottom, 12)
@@ -197,97 +196,18 @@ struct LooksSidebar: View {
     private func addLook() {
         let l = Look(name: "New look")
         store.editShow { $0.looks.append(l) }
-        if let s = store.show.screens.first(where: \.enabled) { ui.lookCell = .init(look: l.id, screen: s.id) }
+        design.select(.look(l.id))
     }
 }
 
-/// Looks as a grid: a row per look, a column per screen. A cell is that screen in that look.
+/// Selection in the design sidebar always edits in the current center column.
 struct LooksPage: View {
-    @Bindable var ui = UIState.shared
-    var store = Store.shared
-    var live = Live.shared
-
-    private var screens: [ScreenConfig] { store.show.screens.filter(\.enabled) }
-
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 14) {
-                PageHeader(eyebrow: "Looks", title: "What each screen shows",
-                           subtitle: "A look decides what every screen shows. Pick a cell to change one screen in one look.") {
-                    legend
-                }
-                ScrollView([.vertical, .horizontal]) {
-                    Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 10) {
-                        GridRow {
-                            Color.clear.frame(width: 120, height: 1)
-                            ForEach(screens) { s in
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(s.name).font(Signal.sans(13, .bold)).lineLimit(1)
-                                    Text(s.role == .stage ? "Stage" : "Audience").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
-                                }
-                                .frame(width: 200, alignment: .leading)
-                            }
-                        }
-                        ForEach(store.show.looks) { l in
-                            GridRow {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(l.name).font(Signal.sans(13, .bold)).foregroundStyle(ui.lookCell?.look == l.id ? Signal.accent : Signal.ink)
-                                    if l.id == store.currentLook.id { StatusChip("Live", .live) }
-                                    else { Button("Take live") { live.perform(.setLook(l.id)) }.buttonStyle(.borderless).font(Signal.sans(11)) }
-                                }
-                                .frame(width: 120, alignment: .leading)
-                                ForEach(screens) { s in cell(l, s) }
-                            }
-                        }
-                    }
-                    .padding(.bottom, 16)
-                }
+        ScreensPane { DesignDetail() }
+            .onAppear {
+                let design = DesignWindow.shared
+                design.select(design.pick)
             }
-            .padding(.horizontal, 20).padding(.top, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Signal.bg)
-            LookCellInspector()
-        }
-        .onAppear {
-            if ui.lookCell == nil, let l = store.show.looks.first, let s = screens.first { ui.lookCell = .init(look: l.id, screen: s.id) }
-        }
-    }
-
-    private var legend: some View {
-        HStack(spacing: 12) {
-            ForEach(Layer.allCases) { l in
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: Signal.rXS).fill(LookPicture.tint(l)).frame(width: 8, height: 8)
-                    Text(l.title).font(Signal.sans(11)).foregroundStyle(Signal.inkMuted)
-                }
-            }
-        }
-    }
-
-    private func cell(_ l: Look, _ s: ScreenConfig) -> some View {
-        let sl = l.look(for: s.id)
-        let on = ui.lookCell == .init(look: l.id, screen: s.id)
-        return Button { ui.lookCell = .init(look: l.id, screen: s.id) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                LookPicture(screen: s, look: sl).frame(width: 184, height: 103.5)
-                HStack(spacing: 4) {
-                    ForEach(Layer.allCases) { layer in
-                        RoundedRectangle(cornerRadius: Signal.rXS)
-                            .fill(sl.layers.contains(layer) ? LookPicture.tint(layer) : .clear)
-                            .overlay(RoundedRectangle(cornerRadius: Signal.rXS).stroke(sl.layers.contains(layer) ? .clear : Signal.lineStrong))
-                            .frame(width: 8, height: 8)
-                    }
-                    Spacer(minLength: 4)
-                    Text(LookPicture.styleName(s, sl)).font(Signal.sans(10)).foregroundStyle(Signal.inkSubtle).lineLimit(1)
-                }
-            }
-            .padding(8)
-            .frame(width: 200)
-            .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(on ? Signal.accentSoft : Signal.surface))
-            .overlay(RoundedRectangle(cornerRadius: Signal.rMD).stroke(on ? Signal.accent : Signal.line, lineWidth: on ? 2 : 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 

@@ -1,4 +1,6 @@
 ## Unreleased
+- Edit looks, themes, stage layouts and lower thirds in the current center column when selected from the design sidebar. Share the editor with the dedicated design window instead of opening another window for theme and stage selections.
+- Share secondary-window appearance, bounded sidebar/detail panes and presentation insets across Settings, Screen Setup, Looks/Themes/Stage and design editor sheets. Preserve editor scrolling and prevent duplicate insets; let the media preview fit beside its inspector.
 - Package a local beta as a versioned DMG with an Applications shortcut and SHA-256 checksum using `Tools/make_dmg.sh`.
 - Share animated text rendering across matching video outputs on the same screen.
 - Reset the Show-mode slide press guard when a gesture is interrupted so the next click fires immediately.

@@ -8,30 +8,30 @@ extension View {
     /// A nonzero inset also stops native split views from extending beneath window chrome.
     /// This is an edge separator; macOS still determines the title bar's actual height.
     func screensContentArea() -> some View {
-        padding(1)
+        modifier(ScreensContentAreaModifier())
     }
 
     func screensSheet<Content: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil,
                                      @ViewBuilder content: @escaping () -> Content) -> some View {
-        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().screensContentArea() }
+        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().screensContentArea().environment(\.screensContentAreaApplied, false) }
     }
 
     func screensSheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
                                                          @ViewBuilder content: @escaping (Item) -> Content) -> some View {
-        sheet(item: item, onDismiss: onDismiss) { content($0).screensContentArea() }
+        sheet(item: item, onDismiss: onDismiss) { content($0).screensContentArea().environment(\.screensContentAreaApplied, false) }
     }
 
     func screensPopover<Content: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
                                        arrowEdge: Edge = .top, @ViewBuilder content: @escaping () -> Content) -> some View {
         popover(isPresented: isPresented, attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge) {
-            content().screensContentArea()
+            content().screensContentArea().environment(\.screensContentAreaApplied, false)
         }
     }
 
     func screensPopover<Item: Identifiable, Content: View>(item: Binding<Item?>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
                                                            arrowEdge: Edge = .top, @ViewBuilder content: @escaping (Item) -> Content) -> some View {
         popover(item: item, attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge) {
-            content($0).screensContentArea()
+            content($0).screensContentArea().environment(\.screensContentAreaApplied, false)
         }
     }
 }

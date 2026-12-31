@@ -132,23 +132,7 @@ struct ThemeChooser: View {
         .background(Signal.bg).foregroundStyle(Signal.ink)
         .onAppear { selected = presentation.themeID }
         .screensSheet(item: $editing) { target in
-            VStack(spacing: 0) {
-                HStack {
-                    Text("Theme changes are saved automatically and update presentations using this theme.")
-                        .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
-                    Spacer()
-                    Button("Done") { editing = nil }.keyboardShortcut(.defaultAction)
-                }.padding(14)
-                Divider()
-                if let i = store.show.themes.firstIndex(where: { $0.id == target.id }) {
-                    ThemeEditor(theme: store.showBinding.themes[i])
-                        .disabled(!canEditLibrary)
-                } else {
-                    Text("This theme has been deleted.").padding()
-                }
-            }
-            .frame(width: 1000, height: 700)
-            .background(Signal.bg).foregroundStyle(Signal.ink)
+            ThemeEditorSheet(themeID: target.id, close: { editing = nil })
         }
     }
 
@@ -187,6 +171,36 @@ struct ThemeChooser: View {
     }
 }
 
+/// The same editor surface is used by the picker presentation and layout previews.
+struct ThemeEditorSheet: View {
+    let themeID: UUID
+    var close: () -> Void
+    private var store = Store.shared
+    private var canEditLibrary: Bool { UIState.shared.gate(.editLibrary) == .open && !Store.readOnly }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Theme changes are saved automatically and update presentations using this theme.")
+                    .font(Signal.bodySm).foregroundStyle(Signal.inkMuted)
+                Spacer()
+                Button("Done") { close() }.keyboardShortcut(.defaultAction)
+            }.padding(14)
+            Divider()
+            if let i = store.show.themes.firstIndex(where: { $0.id == themeID }) {
+                ScreensPane {
+                    ThemeEditor(theme: store.showBinding.themes[i])
+                        .disabled(!canEditLibrary)
+                }
+            } else {
+                Text("This theme has been deleted.").padding()
+            }
+        }
+        .frame(width: 1000, height: 700)
+        .screensWindowRoot()
+    }
+}
+
 /// A library default changes only songs which follow it; individual song choices stay intact.
 struct DefaultSongThemeControl: View {
     var store = Store.shared
@@ -208,3 +222,20 @@ struct DefaultSongThemeControl: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Theme picker") {
+    ScreensPreview {
+        ThemePicker(presentation: Store.shared.binding(PreviewLibrary.songID))
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    .frame(width: 1280, height: 900)
+}
+
+#Preview("Theme chooser") {
+    ScreensPreview {
+        ThemeChooser(presentation: Store.shared.binding(PreviewLibrary.songID), close: {})
+    }
+}
+#endif

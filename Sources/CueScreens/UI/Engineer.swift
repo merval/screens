@@ -219,14 +219,7 @@ struct VideoOutPage: View {
         }
         .onAppear { deckLink.refreshDevices() }
         .screensSheet(isPresented: $allSettings) {
-            VStack(spacing: 0) {
-                HStack { PageHeader(eyebrow: "Video out", title: "All screen settings"); Button("Done") { allSettings = false }.keyboardShortcut(.defaultAction) }
-                    .padding(20)
-                Hairline()
-                ScreenSetupView().environment(\.embeddedPage, true)
-            }
-            .frame(width: 980, height: 720)
-            .background(Signal.bg)
+            AllScreenSettingsSheet(close: { allSettings = false })
         }
         .confirmationDialog("Unpatch \(unpatching?.name ?? "this screen")?", isPresented: Binding(get: { unpatching != nil }, set: { if !$0 { unpatching = nil } })) {
             Button("Unpatch", role: .destructive) {
@@ -433,4 +426,20 @@ struct PortInspector: View {
 extension String {
     /// This string, or the fallback when it's empty.
     func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
+}
+
+/// A contained setup editor shares the same layout in its sheet and isolated previews.
+struct AllScreenSettingsSheet: View {
+    var close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack { PageHeader(eyebrow: "Video out", title: "All screen settings"); Button("Done") { close() }.keyboardShortcut(.defaultAction) }
+                .padding(20)
+            Hairline()
+            ScreensPane { ScreenSetupView().environment(\.embeddedPage, true) }
+        }
+        .frame(width: 980, height: 720)
+        .screensWindowRoot()
+    }
 }

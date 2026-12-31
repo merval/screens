@@ -48,7 +48,7 @@ struct MainView: View {
                     else if ui.sidebar == .looks { LooksPage() }
                     else { CanvasPage() }
                 }
-                .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: ui.sidebar == .looks ? 700 : 640, maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
             }
             .screensContentArea()
