@@ -131,7 +131,13 @@ enum BugfixSelfTest {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             var r: [String: Any] = [:]
             func check(_ name: String, _ ok: Bool) { r[name] = ok }
+            if ProcessInfo.processInfo.environment["CUESCREENS_PROFILE_OVERLAY"] == "1" {
+                await OverlayProfile.run(out)
+                NSApp.terminate(nil)
+                return
+            }
             await slidePress(check)
+            await OverlayProfile.verify(check)
             await cuesFollowEdits(check)
             await playlistScrollNavigation(check)
             await playlistReorder(check)

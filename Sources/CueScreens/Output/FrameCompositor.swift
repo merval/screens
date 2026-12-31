@@ -36,6 +36,9 @@ extension FrameSink {
 /// alpha is the key (fill and key into an ATEM or Carbonite).
 final class FrameCompositor: @unchecked Sendable {
     let screenID: UUID
+    #if DEBUG
+    @MainActor var overlaySample: ((Double, CGImage?) -> Void)?
+    #endif
     let width: Int
     let height: Int
     let frameRate: Double
@@ -483,8 +486,7 @@ private final class OverlayRenderer {
     private var pending = false
     private var clock: Timer?
     private var generation = 0
-    /// Draws 30 times a second while words build or keep moving.
-    private var buildTimer: Timer?
+    private var animation: AnimationClock?
     /// A clock or timer token is showing: redraw once a second, as stage screens do.
     private var ticks = false
 
@@ -511,8 +513,7 @@ private final class OverlayRenderer {
         generation += 1
         clock?.invalidate()
         clock = nil
-        buildTimer?.invalidate()
-        buildTimer = nil
+        stopAnimating()
         for m in held { ElementPlayers.shared.release(m) }
         held = []
         for m in heldThemeVideos { ElementPlayers.shared.release(m) }
@@ -579,7 +580,12 @@ private final class OverlayRenderer {
     }
 
     /// `cut` is for the stage clock's once a second refresh: no transition.
-    private func render(transition: Double?) {
+    private func render(transition: Double?, frame: AnimationFrame? = nil) {
+        #if DEBUG
+        let began = CACurrentMediaTime()
+        var bitmap: CGImage?
+        defer { compositor.overlaySample?(CACurrentMediaTime() - began, bitmap) }
+        #endif
         let c = compositor
         let live = Live.shared, store = Store.shared
         let r = c.canvasRect
@@ -601,11 +607,24 @@ private final class OverlayRenderer {
         let scale = r.width / canvasSize.width
         var overlay = CIImage.empty()
         if isStage || snapshot?.isEmpty == false {
-            let content: AnyView = isStage
+            func draw() -> CGImage? {
+                let now = frame?.now ?? Date()
+                let content: AnyView = isStage
                 ? AnyView(CompositeOverlay(screenID: c.screenID, includeMedia: false).frame(width: canvasSize.width, height: canvasSize.height)
-                            .environment(\.buildNow, Date()).environment(\.screenContext, c.screenID))
-                : AnyView(SnapshotOverlay(snapshot: snapshot!).environment(\.buildNow, Date()).environment(\.screenContext, c.screenID))
-            if let cg = Self.draw(content, scale: scale) {
+                            .environment(\.buildNow, now).environment(\.screenContext, c.screenID))
+                : AnyView(SnapshotOverlay(snapshot: snapshot!).environment(\.buildNow, now).environment(\.screenContext, c.screenID))
+                return Self.draw(content, scale: scale)
+            }
+            let image: CGImage?
+            if let frame, let snapshot {
+                image = frame.image(snapshot, scale: scale, draw: draw)
+            } else {
+                image = draw()
+            }
+            if let cg = image {
+                #if DEBUG
+                bitmap = cg
+                #endif
                 overlay = c.overlayImage(cg)
             }
         }
@@ -715,22 +734,61 @@ private final class OverlayRenderer {
                     shape: screen?.shape)
     }
 
-    /// Text builds have no timeline in a rendered frame: draw again until the words stop.
-    private func keepDrawingWhileMoving(_ until: Date?) {
-        guard let until, until > Date() else {
-            buildTimer?.invalidate(); buildTimer = nil
-            return
+    /// Share only the raw bitmap within one tick of one screen. Each compositor
+    /// still owns its placement, transitions, media and sink delivery.
+    private final class AnimationFrame {
+        let now = Date()
+        private var images: [CGFloat: (OverlaySnapshot, CGImage)] = [:]
+
+        func image(_ snapshot: OverlaySnapshot, scale: CGFloat, draw: () -> CGImage?) -> CGImage? {
+            if let (previous, image) = images[scale], previous == snapshot { return image }
+            guard let image = draw() else { return nil }
+            images[scale] = (snapshot, image)
+            return image
         }
-        guard buildTimer == nil else { return }
-        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.running else { return }
-                // Rendering the settled state also stops the timer if the animation has ended.
-                self.render(transition: 0)
+    }
+
+    @MainActor private final class AnimationClock {
+        let members = NSHashTable<OverlayRenderer>.weakObjects()
+        var timer: Timer?
+        func tick() {
+            let frame = AnimationFrame()
+            for member in members.allObjects where member.running && member.animation === self {
+                member.render(transition: 0, frame: frame)
             }
         }
+    }
+
+    private static let clocks = NSMapTable<NSUUID, AnimationClock>.strongToWeakObjects()
+
+    private func stopAnimating() {
+        guard let clock = animation else { return }
+        animation = nil
+        clock.members.remove(self)
+        if clock.members.allObjects.isEmpty {
+            clock.timer?.invalidate()
+            Self.clocks.removeObject(forKey: compositor.screenID as NSUUID)
+        }
+    }
+
+    private func keepDrawingWhileMoving(_ until: Date?) {
+        guard let until, until > Date() else {
+            stopAnimating()
+            return
+        }
+        guard running, animation == nil else { return }
+        let id = compositor.screenID as NSUUID
+        let clock = Self.clocks.object(forKey: id) ?? AnimationClock()
+        animation = clock
+        clock.members.add(self)
+        guard clock.timer == nil else { return }
+        Self.clocks.setObject(clock, forKey: id)
+        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak clock] timer in
+            guard let clock else { timer.invalidate(); return }
+            MainActor.assumeIsolated { clock.tick() }
+        }
         RunLoop.main.add(t, forMode: .common)
-        buildTimer = t
+        clock.timer = t
     }
 
     /// Draws `content` (canvas sized) into a bitmap made and cleared here,
