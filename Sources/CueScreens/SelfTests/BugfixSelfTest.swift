@@ -166,7 +166,7 @@ enum BugfixSelfTest {
             ndiNames(check)
             await softLoops(check)
             playheads(check)
-            await stillFrames(check)
+            stillFrames(check)
             editModeChanges(check)
             await securityGuards(check)
             await compatibility(check)
@@ -882,7 +882,7 @@ enum BugfixSelfTest {
         var count: Int { lock.lock(); defer { lock.unlock() }; return n }
         func deliver(_ buffer: CVPixelBuffer) { lock.lock(); n += 1; lock.unlock() }
     }
-    @MainActor private static func stillFrames(_ check: (String, Bool) -> Void) async {
+    @MainActor private static func stillFrames(_ check: (String, Bool) -> Void) {
         Live.shared.perform(.clearAll, source: "test")
         check("236.pictures", FrameCompositor.isStill(.still(CIImage.empty())) && FrameCompositor.isStill(.overlay(CIImage.empty(), videos: []))
               && !FrameCompositor.isStill(.camera) && !FrameCompositor.isStill(.ndi))
@@ -890,11 +890,19 @@ enum BugfixSelfTest {
         let a = FrameCompositor(screenID: id, width: 320, height: 180, frameRate: 30, keying: false)
         let b = FrameCompositor(screenID: id, width: 320, height: 180, frameRate: 30, keying: false)
         let still = CountingSink(every: 1), every = CountingSink(every: nil)
-        a.add(still); b.add(every); a.start(); b.start()
-        try? await Task.sleep(nanoseconds: 1_600_000_000)
-        a.stop(); b.stop()
-        check("236.stillSkipped", still.count >= 1 && still.count <= 4)
-        check("236.everyFrame", every.count >= 30)
+        a.add(still); b.add(every)
+        a.refreshOverlay(); b.refreshOverlay()
+        // Measure delivery per tick, independent of the runner's rendering speed.
+        let start = CACurrentMediaTime() + 1
+        for frame in 0..<30 {
+            let time = start + Double(frame) / 30
+            a.testTick(at: time)
+            b.testTick(at: time)
+        }
+        check("236.stillSkipped", still.count == 1 && a.skippedFrames == 29)
+        a.testTick(at: start + 1)
+        check("236.stillRefresh", still.count == 2)
+        check("236.everyFrame", every.count == 30 && b.skippedFrames == 0)
         check("236.noCueLightsNoShare", LightsShareOutputs.cueLightsRunning || LightsShareOutputs.shared.running.isEmpty)
     }
 

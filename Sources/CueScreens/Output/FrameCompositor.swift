@@ -211,7 +211,7 @@ final class FrameCompositor: @unchecked Sendable {
         let interval = 1.0 / frameRate
         t.schedule(deadline: .now(), repeating: .nanoseconds(Int(interval * 1_000_000_000)),
                    leeway: .microseconds(500))
-        t.setEventHandler { [weak self] in self?.tick() }
+        t.setEventHandler { [weak self] in self?.tick(at: CACurrentMediaTime()) }
         timer = t
         t.resume()
     }
@@ -231,8 +231,15 @@ final class FrameCompositor: @unchecked Sendable {
         if let renderer { renderer.renderNow() } else { OverlayRenderer(compositor: self).renderNow() }
     }
 
-    private func tick() {
-        let now = CACurrentMediaTime()
+    #if DEBUG
+    /// Drive a stopped compositor on its normal delivery queue without waiting for a timer.
+    @MainActor func testTick(at time: CFTimeInterval) {
+        precondition(timer == nil)
+        queue.sync { self.tick(at: time) }
+    }
+    #endif
+
+    private func tick(at now: CFTimeInterval) {
         lock.lock()
         let targets = sinks
         let gen = generation
