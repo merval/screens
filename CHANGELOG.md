@@ -1,4 +1,5 @@
 ## Unreleased
+- Package a local beta as a versioned DMG with an Applications shortcut and SHA-256 checksum using `Tools/make_dmg.sh`.
 - Share animated text rendering across matching video outputs on the same screen.
 - Reset the Show-mode slide press guard when a gesture is interrupted so the next click fires immediately.
 - Declare Screens beta in the README and app metadata, validate release versions, and publish matching beta tags as GitHub pre-releases after build and regression checks pass.
