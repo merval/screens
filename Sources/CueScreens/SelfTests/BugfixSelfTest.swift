@@ -2,6 +2,7 @@
 #if DEBUG
 import Foundation
 import AppKit
+import SwiftUI
 import CoreImage
 import AVFoundation
 import Network
@@ -11,6 +12,41 @@ import Network
 /// check as true or false plus "failed" (the names of the false ones), then quits.
 @MainActor
 enum BugfixSelfTest {
+    private static func slidePress(_ check: (String, Bool) -> Void) async {
+        var count = 0
+        let tile = Color.blue.frame(width: 100, height: 100)
+            .modifier(SlideClick(firesOnPress: true) { count += 1 })
+        let host = NSHostingView(rootView: tile)
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 100, height: 100),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        func send(_ type: NSEvent.EventType, x: CGFloat = 50) async {
+            if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 50),
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                    clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) {
+                window.sendEvent(event)
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        window.displayIfNeeded()
+        await send(.leftMouseDown)
+        check("slide.pressImmediate", count == 1)
+        await send(.leftMouseDragged, x: 65)
+        check("slide.pressOnce", count == 1)
+        // Interrupt tracking by detaching the same tile before release.
+        window.contentView = nil
+        await send(.leftMouseUp)
+        window.contentView = host
+        window.displayIfNeeded()
+        await send(.leftMouseDown)
+        check("slide.pressAfterInterruption", count == 2)
+        await send(.leftMouseUp)
+        check("slide.releaseDoesNotRepeat", count == 2)
+    }
+
     private static func bibleImport(_ check: (String, Bool) -> Void) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -95,6 +131,7 @@ enum BugfixSelfTest {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             var r: [String: Any] = [:]
             func check(_ name: String, _ ok: Bool) { r[name] = ok }
+            await slidePress(check)
             await cuesFollowEdits(check)
             await playlistScrollNavigation(check)
             await playlistReorder(check)

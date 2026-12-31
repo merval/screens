@@ -757,15 +757,19 @@ extension View {
 /// How a click fires a slide. In Show mode it fires as the mouse goes down,
 /// so a click that moves a little on its way up still counts
 /// (a tap gesture drops those). Edit mode keeps the tap, beside drag-to-reorder.
-private struct SlideClick: ViewModifier {
+struct SlideClick: ViewModifier {
     var firesOnPress: Bool
     var action: () -> Void
-    @State private var pressed = false
+    // SwiftUI resets gesture state even when cancellation skips onEnded.
+    @GestureState private var pressed = false
     func body(content: Content) -> some View {
         if firesOnPress {
             content.gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in if !pressed { pressed = true; action() } }
-                .onEnded { _ in pressed = false })
+                .updating($pressed) { _, active, _ in
+                    guard !active else { return }
+                    active = true
+                    action()
+                })
         } else {
             content.onTapGesture(perform: action)
         }
