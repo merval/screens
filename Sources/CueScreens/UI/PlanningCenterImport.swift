@@ -9,7 +9,7 @@ struct PlanningCenterImport: View {
     @State private var plans: [PlanningCenter.Plan] = []
     @State private var typeID = ""
     @State private var planID = ""
-    @State private var busy = false
+    @Binding private var busy: Bool
     @State private var credentialAccessRequired = false
     @State private var errorMessage: String?
     @State private var result: PlanningCenter.Result?
@@ -17,7 +17,9 @@ struct PlanningCenterImport: View {
     @State private var progress = ""
     @State private var songLibrary = false
 
-    init() {}
+    init(working: Binding<Bool>) {
+        _busy = working
+    }
 
     #if DEBUG
     enum PreviewState {
@@ -28,6 +30,7 @@ struct PlanningCenterImport: View {
 
     /// Explicit fixtures keep Canvas states independent of this Mac's saved credentials.
     init(preview: PreviewState) {
+        _busy = .constant(false)
         previewState = preview
         _credentialAccessRequired = State(initialValue: preview == .credentialsUnavailable)
         _errorMessage = State(initialValue: preview == .credentialsUnavailable
@@ -119,8 +122,7 @@ struct PlanningCenterImport: View {
                 }
             }
         }
-        .padding(20)
-        .frame(width: 560)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .interactiveDismissDisabled(busy)
         .screensSheet(isPresented: $songLibrary) { PlanningCenterSongsBrowser() }

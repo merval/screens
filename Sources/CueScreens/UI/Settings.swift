@@ -44,15 +44,13 @@ struct SettingsView: View {
     /// Opens on the page last shown (Video Outputs at first), or the one a "Change in Settings" link asks
     /// for; the window says Settings whatever the page.
     @AppStorage("settingsPage") private var pageName = Page.video.rawValue
-    private var page: Page {
-        get { Page(rawValue: pageName) ?? .video }
-        nonmutating set { pageName = newValue.rawValue }
-    }
+    // Sidebar clicks must update the window even when defaults notifications are delayed.
+    @State private var page: Page = .video
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            Rectangle().fill(Signal.line).frame(width: 1)
+        ScreensSidebarLayout(sizing: .fixed(220)) {
+            sidebar(selectedPage: page)
+        } detail: {
             Group {
                 SettingsPage(page: page, layout: .contained, actions: {
                     if page == .video { ScreenSetupControls() }
@@ -70,21 +68,17 @@ struct SettingsView: View {
                     }
                 }
             }
-            // The page takes what's left beside the sidebar and never pushes it off the window.
-            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .clipped()
-            .layoutPriority(1)
         }
         .font(Brand.font(13))
         .background(Signal.bg)
+        .onChange(of: pageName, initial: true) { _, name in
+            page = Page(rawValue: name) ?? .video
+        }
         .background(WindowTitle(title: "\(AppIdentity.name) Settings", tick: page.rawValue))
     }
 
-    private var sidebar: some View {
-        // Capture the value before building the stable ForEach rows, so their labels
-        // are invalidated when AppStorage changes rather than retaining the first highlight.
-        let selectedPage = page
-        return VStack(alignment: .leading, spacing: 2) {
+    private func sidebar(selectedPage: Page) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             Caps("System").padding(.horizontal, 12).padding(.top, 18).padding(.bottom, 6)
             ForEach(Page.system) { row($0, selectedPage: selectedPage) }
             Caps("Show").padding(.horizontal, 12).padding(.top, 20).padding(.bottom, 6)
@@ -92,13 +86,12 @@ struct SettingsView: View {
             Spacer()
         }
         .padding(.horizontal, 8)
-        .frame(width: 220)
         .background(Signal.surface)
     }
 
     private func row(_ p: Page, selectedPage: Page) -> some View {
         let on = selectedPage == p
-        return Button { page = p } label: {
+        return Button { select(p) } label: {
             HStack(spacing: 10) {
                 Image(systemName: p.icon).font(.system(size: 13)).frame(width: 18)
                     .foregroundStyle(on ? Signal.accent : Signal.inkMuted)
@@ -112,6 +105,11 @@ struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func select(_ destination: Page) {
+        page = destination
+        pageName = destination.rawValue
     }
 }
 

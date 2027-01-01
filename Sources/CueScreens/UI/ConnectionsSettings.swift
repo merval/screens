@@ -1,12 +1,30 @@
 import SwiftUI
 import AppKit
 
+/// A locked keychain can take time to answer. Only check metadata while browsing settings.
+struct ConnectionBadgeLookup: ViewModifier {
+    @Binding var connected: Bool?
+    let account: String
+    var lookup: @Sendable (String) -> Bool = { Keychain.contains($0) }
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard connected == nil else { return }
+            guard !PreviewRuntime.isActive else { connected = false; return }
+            let probe = lookup
+            let present = await Task.detached(priority: .utility) { [account] in probe(account) }.value
+            guard !Task.isCancelled else { return }
+            connected = present
+        }
+    }
+}
+
 /// Settings, Connections. Claude works in CueScreens from the Claude app through the
 /// connector (there is no chat inside CueScreens any more). Two optional keys: OpenAI for
 /// generated graphics, and Claude for making slides from a song's audio.
 struct ConnectionsSettings: View {
     @State private var connectorNote: String?
-    @State private var claudeKey = !PreviewRuntime.isActive && Keychain.get(Keychain.anthropic) != nil
+    @State private var claudeKey: Bool?
     @State private var advanced = false
     @State private var model = AssistantPrefs.claudeModel
     @State private var saved = false
@@ -33,7 +51,9 @@ struct ConnectionsSettings: View {
             }
 
             SettingsCard(title: "Slides from audio") {
-                if claudeKey {
+                if claudeKey == nil {
+                    ProgressView().controlSize(.small)
+                } else if claudeKey == true {
                     LabeledContent("Claude API key") { Badge(text: "Connected", tone: .success, dot: true) }
                     Button("Remove key") { Keychain.set(Keychain.anthropic, ""); claudeKey = false }
                 } else {
@@ -57,6 +77,7 @@ struct ConnectionsSettings: View {
                 }
             }
         }
+        .modifier(ConnectionBadgeLookup(connected: $claudeKey, account: Keychain.anthropic))
     }
 
     private func addToClaude() {
@@ -123,14 +144,16 @@ struct ClaudeKeyCard: View {
 }
 /// saved, with a Paste key button that reads the clipboard directly.
 struct OpenAIKeyCard: View {
-    @State private var connected = !PreviewRuntime.isActive && Keychain.get(Keychain.openAI) != nil
+    @State private var connected: Bool?
     @State private var key = ""
     @State private var checking = false
     @State private var result: (ok: Bool, message: String)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if connected {
+            if connected == nil {
+                ProgressView().controlSize(.small)
+            } else if connected == true {
                 HStack(spacing: 10) {
                     Badge(text: "Connected", tone: .success, dot: true)
                     Spacer()
@@ -164,6 +187,7 @@ struct OpenAIKeyCard: View {
             }
             Text("Kept in this Mac's keychain, never in your library or show files.").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
         }
+        .modifier(ConnectionBadgeLookup(connected: $connected, account: Keychain.openAI))
     }
 
     private func save() {
@@ -213,7 +237,6 @@ struct ImageModelPicker: View {
             Text(note ?? "Each image is billed to this OpenAI account. Sunburst is OpenAI's higher quality model, Flare its faster one.")
                 .font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle).fixedSize(horizontal: false, vertical: true)
         }
-        .task { await load() }
     }
 
     /// The models found, with the one in use kept even if OpenAI didn't list it.
@@ -226,9 +249,13 @@ struct ImageModelPicker: View {
     }
 
     private func load() async {
-        guard !PreviewRuntime.isActive, let key = Keychain.get(Keychain.openAI) else { return }
+        guard !PreviewRuntime.isActive, !loading else { return }
         loading = true
         defer { loading = false }
+        guard let key = await Task.detached(operation: { Keychain.get(Keychain.openAI) }).value else {
+            note = "Couldn't access the OpenAI key."
+            return
+        }
         var req = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
         req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         guard let (data, resp) = try? await URLSession.shared.data(for: req),

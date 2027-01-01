@@ -42,3 +42,12 @@ Another company's app is supported only through what it publishes for that purpo
 - The MIDI note map's default numbers follow the layout ProPresenter documents in its MIDI settings (`Control/MIDIMapRunner.swift`).
 
 Never read another app's private data or databases (inside its app bundle or sandbox container), and never use undocumented protocols. Any new integration of this kind is off in a new library, reachable from another computer only through `NetAccess`, and never enabled by an assistant or connector (`ObjectTools.operatorOnlyControlKeys`). Ask the maintainers before adding one.
+
+## Secondary window layout
+
+- Use `screensWindowRoot()` for secondary window scenes and design editor sheets. Keep window IDs, default/minimum sizes and restoration behavior in the scene or presentation owner.
+- Use `ScreensSidebarLayout` for fixed or draggable sidebar/detail layouts and `ScreensPane` for bounded editor areas. Editors own scrolling; containers must not add another scroll view.
+- Keep Settings headers and form spacing in `SettingsPage`; canvas editors retain their own controls and inspectors. Adapt overflowing controls before relying on clipping.
+- `screensContentArea()` applies its inset once per presentation. Sheets and popovers reset this boundary so they receive their own inset. Do not add manual copies of that padding.
+- Design sidebar selections use `DesignWindow.shared.select` and render `DesignDetail` in the current center pane. Reserve `DesignWindow.open` for explicit commands that open the design window.
+- Validate minimum/default window sizes, divider extremes and embedded/sheet entry points using an isolated library with outputs disabled. Main workspace and output window layouts have separate requirements.

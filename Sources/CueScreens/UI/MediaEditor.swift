@@ -28,11 +28,12 @@ struct MediaEditorSheet: View {
                 Button("Reset all") { draft = MediaAdjust(); if isVideo { draft.end = media.loop ? .loop : .hold } }
             }
             HStack(alignment: .top, spacing: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    previewPane
-                    if isVideo { transport }
+                ScreensPane {
+                    VStack(alignment: .leading, spacing: 8) {
+                        previewPane
+                        if isVideo { transport }
+                    }
                 }
-                .frame(width: 520)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         pictureControls
@@ -60,6 +61,7 @@ struct MediaEditorSheet: View {
         }
         .padding(20)
         .frame(width: 900, height: 620)
+        .screensWindowRoot()
         .onAppear {
             draft = media.adjust ?? MediaAdjust()
             muted = media.muted

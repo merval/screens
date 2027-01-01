@@ -145,7 +145,7 @@ struct DrawerMacroTile: View {
 // MARK: - Looks
 
 struct LooksSidebar: View {
-    @Bindable var ui = UIState.shared
+    @Bindable var design = DesignWindow.shared
     var store = Store.shared
 
     var body: some View {
@@ -153,26 +153,26 @@ struct LooksSidebar: View {
             VStack(alignment: .leading, spacing: 2) {
                 SectionLabel("Looks").padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
                 ForEach(store.show.looks) { l in
-                    row(l.name, trailing: l.id == store.currentLook.id ? "live" : nil, selected: ui.lookCell?.look == l.id) {
-                        let screen = ui.lookCell?.screen ?? store.show.screens.first(where: \.enabled)?.id
-                        if let screen { ui.lookCell = .init(look: l.id, screen: screen) }
+                    row(l.name, trailing: l.id == store.currentLook.id ? "live" : nil, selected: selectedLook == l.id) {
+                        design.select(.look(l.id))
+                        selectLook(l.id)
                     }
                 }
                 Button { addLook() } label: { Label("Add a look", systemImage: "plus") }
                     .buttonStyle(.borderless).font(Signal.sans(12, .semibold)).padding(.horizontal, 14).padding(.vertical, 6)
                 SectionLabel("Themes").padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 4)
                 ForEach(store.show.themes) { t in
-                    row(t.name, trailing: nil, selected: false) { DesignWindow.open(.themes(t.id)) }
+                    row(t.name, trailing: nil, selected: design.pick == .themes(t.id)) { design.select(.themes(t.id)) }
                 }
                 SectionLabel("Stage layouts").padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 4)
                 ForEach(store.show.stageLayouts) { st in
-                    row(st.name, trailing: nil, selected: false) { DesignWindow.open(.stage(st.id)) }
+                    row(st.name, trailing: nil, selected: design.pick == .stage(st.id)) { design.select(.stage(st.id)) }
                 }
                 if !store.show.lowerThirds.isEmpty {
                     SectionLabel("Lower thirds").padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 4)
                 }
                 ForEach(store.show.lowerThirds) { lt in
-                    row(lt.name, trailing: nil, selected: false) { DesignWindow.open(.lowerThird(lt.id)) }
+                    row(lt.name, trailing: nil, selected: design.pick == .lowerThird(lt.id)) { design.select(.lowerThird(lt.id)) }
                 }
             }
             .padding(.bottom, 12)
@@ -194,15 +194,46 @@ struct LooksSidebar: View {
         .buttonStyle(.plain)
     }
 
+    private var selectedLook: UUID? {
+        guard case .look = design.pick else { return nil }
+        return UIState.shared.lookCell?.look
+    }
+
     private func addLook() {
         let l = Look(name: "New look")
         store.editShow { $0.looks.append(l) }
-        if let s = store.show.screens.first(where: \.enabled) { ui.lookCell = .init(look: l.id, screen: s.id) }
+        design.select(.look(l.id))
+        selectLook(l.id)
+    }
+}
+
+/// Keep the screen overview available while editing individual looks.
+struct LooksPage: View {
+    var body: some View {
+        switch DesignWindow.shared.pick {
+        case .look, .themes(nil):
+            LooksGrid()
+        default:
+            ScreensPane { DesignDetail() }
+        }
+    }
+}
+
+@MainActor private func selectLook(_ id: UUID?) {
+    let show = Store.shared.show
+    let ui = UIState.shared
+    let screens = show.screens.filter(\.enabled)
+    let screen = screens.first { $0.id == ui.lookCell?.screen } ?? screens.first
+    let look = show.looks.first { $0.id == id } ?? show.looks.first
+    if let look, let screen {
+        ui.lookCell = .init(look: look.id, screen: screen.id)
+    } else {
+        ui.lookCell = nil
     }
 }
 
 /// Looks as a grid: a row per look, a column per screen. A cell is that screen in that look.
-struct LooksPage: View {
+private struct LooksGrid: View {
     @Bindable var ui = UIState.shared
     var store = Store.shared
     var live = Live.shared
@@ -249,7 +280,12 @@ struct LooksPage: View {
             LookCellInspector()
         }
         .onAppear {
-            if ui.lookCell == nil, let l = store.show.looks.first, let s = screens.first { ui.lookCell = .init(look: l.id, screen: s.id) }
+            if case .look(let id) = DesignWindow.shared.pick {
+                selectLook(id ?? ui.lookCell?.look)
+            } else {
+                selectLook(ui.lookCell?.look)
+                DesignWindow.shared.select(.look(ui.lookCell?.look))
+            }
         }
     }
 
@@ -267,7 +303,10 @@ struct LooksPage: View {
     private func cell(_ l: Look, _ s: ScreenConfig) -> some View {
         let sl = l.look(for: s.id)
         let on = ui.lookCell == .init(look: l.id, screen: s.id)
-        return Button { ui.lookCell = .init(look: l.id, screen: s.id) } label: {
+        return Button {
+            ui.lookCell = .init(look: l.id, screen: s.id)
+            DesignWindow.shared.select(.look(l.id))
+        } label: {
             VStack(alignment: .leading, spacing: 6) {
                 LookPicture(screen: s, look: sl).frame(width: 184, height: 103.5)
                 HStack(spacing: 4) {

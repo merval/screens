@@ -84,3 +84,17 @@ struct ThemeLayoutEditor: View {
         .padding(.horizontal, 14)
     }
 }
+
+#if DEBUG
+#Preview("Theme layout editor") {
+    @Previewable @State var theme: Theme = {
+        var theme = Theme(name: "Sample theme")
+        let title = SlideElement(text: "Welcome\nThere is a place for you here")
+        theme.layout = ThemeLayout(elements: [title], textSlots: [title.id])
+        return theme
+    }()
+
+    ScreensPreview { ThemeLayoutEditor(theme: $theme) }
+        .frame(width: 1160, height: 820)
+}
+#endif

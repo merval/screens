@@ -44,8 +44,7 @@ struct CueScreensApp: App {
         // Looks, Themes and Stage, side by side in their own window.
         Window("Looks, Themes and Stage", id: "design") {
             DesignView()
-                .screensContentArea()
-                .preferredColorScheme(.dark)
+                .screensWindowRoot()
                 .frame(minWidth: 980, minHeight: 620)
         }
         .defaultSize(width: 1320, height: 860)
@@ -58,8 +57,7 @@ struct CueScreensApp: App {
 
         Settings {
             SettingsView()
-                .screensContentArea()
-                .preferredColorScheme(.dark)
+                .screensWindowRoot()
                 .frame(minWidth: 1120, idealWidth: 1220, minHeight: 640, idealHeight: 840)   // room for the sidebar and a screen card
         }
         .windowResizability(.contentMinSize)     // the stage editor and mappings want room

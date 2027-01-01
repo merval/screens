@@ -12,6 +12,39 @@ import Network
 /// check as true or false plus "failed" (the names of the false ones), then quits.
 @MainActor
 enum BugfixSelfTest {
+    private static func settingsNavigation(_ check: (String, Bool) -> Void) async {
+        let defaults = UserDefaults(suiteName: "settings-test-\(UUID())")!
+        defaults.set("audio", forKey: "settingsPage")
+        defer { defaults.removeObject(forKey: "settingsPage") }
+        let host = NSHostingView(rootView: SettingsView().defaultAppStorage(defaults))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 640),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        try? await Task.sleep(for: .milliseconds(250))
+        // Read the selected row's accent background from the rendered sidebar.
+        func selected(_ y: CGFloat) -> Bool {
+            let rect = NSRect(x: 183, y: host.isFlipped ? y : host.bounds.height - y, width: 4, height: 4)
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: rect) else { return false }
+            host.cacheDisplay(in: rect, to: rep)
+            guard let color = rep.colorAt(x: 1, y: 1)?.usingColorSpace(.sRGB) else { return false }
+            return color.blueComponent - color.redComponent > 0.04
+        }
+        check("settings.startsOnAudio", selected(116) && !selected(52))
+        // Click the first sidebar row at the minimum window size.
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: 70, y: 584),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0) {
+                window.sendEvent(event)
+            }
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+        check("settings.leavesAudio", defaults.string(forKey: "settingsPage") == "general"
+              && selected(52) && !selected(116))
+    }
+
     private static func slidePress(_ check: (String, Bool) -> Void) async {
         var count = 0
         let tile = Color.blue.frame(width: 100, height: 100)
@@ -137,6 +170,30 @@ enum BugfixSelfTest {
                 return
             }
             await slidePress(check)
+            await settingsNavigation(check)
+            let started = DispatchSemaphore(value: 0)
+            let resume = DispatchSemaphore(value: 0)
+            var badge: Bool?
+            let lookup = ConnectionBadgeLookup(connected: Binding(get: { badge }, set: { badge = $0 }),
+                                               account: "fixture") { _ in
+                started.signal()
+                return resume.wait(timeout: .now() + 3) == .success
+            }
+            let host = NSHostingView(rootView: AnyView(Text("Connections").modifier(lookup)))
+            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+                                styleMask: .borderless, backing: .buffered, defer: false)
+            panel.contentView = host
+            panel.orderFront(nil)
+            var pending = false
+            for _ in 0..<100 {
+                if started.wait(timeout: .now()) == .success { pending = true; break }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            host.rootView = AnyView(Text("General"))
+            panel.displayIfNeeded()
+            check("connections.navigationDuringLookup", pending && badge == nil)
+            resume.signal()
+            panel.orderOut(nil)
             await OverlayProfile.verify(check)
             await cuesFollowEdits(check)
             await playlistScrollNavigation(check)
