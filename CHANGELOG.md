@@ -1,4 +1,5 @@
 ## Unreleased
+- Attach a verified universal DMG and SHA-256 checksum to each new GitHub beta pre-release.
 - Open the plan browser directly in File → Import → Planning Center and remove the duplicate playlist sidebar button.
 - Restore the Looks grid with per-screen previews, Take Live controls and the selected screen inspector.
 - Update the Settings sidebar and detail immediately when switching pages, even if the saved preference update is delayed.
