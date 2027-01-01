@@ -175,7 +175,7 @@ struct ThemeChooser: View {
 struct ThemeEditorSheet: View {
     let themeID: UUID
     var close: () -> Void
-    private var store = Store.shared
+    private let store = Store.shared
     private var canEditLibrary: Bool { UIState.shared.gate(.editLibrary) == .open && !Store.readOnly }
 
     var body: some View {
