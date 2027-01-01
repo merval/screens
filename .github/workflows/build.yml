@@ -20,7 +20,8 @@ jobs:
     # https://github.com/actions/runner-images#available-images
     runs-on: macos-26-intel
     # A clean Intel build took about 30 minutes through packaging and runner cleanup.
-    timeout-minutes: 45
+    # Beta tags also compile the second architecture and compress the disk image.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - name: Validate release version
@@ -51,6 +52,26 @@ jobs:
         run: swift build -c release
       - name: App bundle
         run: zsh Tools/make_app.sh debug
+      - name: Package universal beta DMG
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          zsh Tools/make_dmg.sh
+          cd Release
+          dmg="Screens-$(python3 ../Tools/check_version.py)-universal.dmg"
+          shasum -a 256 "$dmg" > "$dmg.sha256"
+      # https://docs.github.com/en/actions/tutorials/store-and-share-data
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: beta-dmg
+          path: |
+            Release/*-universal.dmg
+            Release/*-universal.dmg.sha256
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
 
   beta-release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-beta.')
@@ -60,19 +81,26 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: beta-dmg
+          path: Release
       - name: Publish beta pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         # https://cli.github.com/manual/gh_release_create
         run: |
-          python3 Tools/check_version.py --tag "$RELEASE_TAG"
+          version=$(python3 Tools/check_version.py --tag "$RELEASE_TAG")
+          dmg="Screens-$version-universal.dmg"
+          (cd Release && sha256sum -c "$dmg.sha256")
           cat > "$RUNNER_TEMP/beta-notes.md" <<'NOTES'
           **Beta — under active development.** Features and behavior may change, and bugs remain.
           Test your setup before using Screens in a live service.
 
-          This release provides source archives. Signed, notarized app downloads are not published yet.
-          See the README for build instructions and CHANGELOG.md for changes.
+          Download the universal DMG below, open it, drag Screens to Applications, and eject the image.
+          This beta is locally signed and not notarized. macOS may block first launch.
+          See the README for installation guidance and CHANGELOG.md for changes.
           NOTES
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
@@ -80,4 +108,5 @@ jobs:
             --title "$RELEASE_TAG (Beta)" \
             --prerelease \
             --latest=false \
-            --notes-file "$RUNNER_TEMP/beta-notes.md"
+            --notes-file "$RUNNER_TEMP/beta-notes.md" \
+            "Release/$dmg" "Release/$dmg.sha256"

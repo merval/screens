@@ -44,7 +44,9 @@ git push origin "v$version"
 
 Pushing a matching beta tag runs the build and regression checks. After they pass, CI creates
 a GitHub release marked **Pre-release**, without marking it as the latest stable release.
-These releases provide source archives; signed, notarized app downloads are not published yet.
+Each beta includes a locally signed, unnotarized universal DMG and its SHA-256 checksum.
+Download both assets and run `shasum -a 256 -c Screens-<version>-universal.dmg.sha256`
+in their folder, replacing `<version>` with the release version. See the installation steps below.
 The workflow checks that the tag and plist versions agree. Use a new beta number for each release;
 published tags should stay on their original commits.
 See [GitHub's release documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
