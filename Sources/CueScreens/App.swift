@@ -34,8 +34,9 @@ struct CueScreensApp: App {
         .commands { CueScreensCommands(); EditCommands() }
 
         Window("Screen Setup", id: "screens") {
-            ScreensPane { ScreenSetupView() }
-                .screensWindowRoot()
+            ScreenSetupView()
+                .screensContentArea()
+                .preferredColorScheme(.dark)
                 .frame(minWidth: 860, minHeight: 640)
         }
         .defaultSize(width: 1040, height: 820)

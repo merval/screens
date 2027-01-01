@@ -153,8 +153,9 @@ struct LooksSidebar: View {
             VStack(alignment: .leading, spacing: 2) {
                 SectionLabel("Looks").padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
                 ForEach(store.show.looks) { l in
-                    row(l.name, trailing: l.id == store.currentLook.id ? "live" : nil, selected: design.pick == .look(l.id)) {
+                    row(l.name, trailing: l.id == store.currentLook.id ? "live" : nil, selected: selectedLook == l.id) {
                         design.select(.look(l.id))
+                        selectLook(l.id)
                     }
                 }
                 Button { addLook() } label: { Label("Add a look", systemImage: "plus") }
@@ -193,21 +194,139 @@ struct LooksSidebar: View {
         .buttonStyle(.plain)
     }
 
+    private var selectedLook: UUID? {
+        guard case .look = design.pick else { return nil }
+        return UIState.shared.lookCell?.look
+    }
+
     private func addLook() {
         let l = Look(name: "New look")
         store.editShow { $0.looks.append(l) }
         design.select(.look(l.id))
+        selectLook(l.id)
     }
 }
 
-/// Selection in the design sidebar always edits in the current center column.
+/// Keep the screen overview available while editing individual looks.
 struct LooksPage: View {
     var body: some View {
-        ScreensPane { DesignDetail() }
-            .onAppear {
-                let design = DesignWindow.shared
-                design.select(design.pick)
+        switch DesignWindow.shared.pick {
+        case .look, .themes(nil):
+            LooksGrid()
+        default:
+            ScreensPane { DesignDetail() }
+        }
+    }
+}
+
+@MainActor private func selectLook(_ id: UUID?) {
+    let show = Store.shared.show
+    let ui = UIState.shared
+    let screens = show.screens.filter(\.enabled)
+    let screen = screens.first { $0.id == ui.lookCell?.screen } ?? screens.first
+    let look = show.looks.first { $0.id == id } ?? show.looks.first
+    if let look, let screen {
+        ui.lookCell = .init(look: look.id, screen: screen.id)
+    } else {
+        ui.lookCell = nil
+    }
+}
+
+/// Looks as a grid: a row per look, a column per screen. A cell is that screen in that look.
+private struct LooksGrid: View {
+    @Bindable var ui = UIState.shared
+    var store = Store.shared
+    var live = Live.shared
+
+    private var screens: [ScreenConfig] { store.show.screens.filter(\.enabled) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                PageHeader(eyebrow: "Looks", title: "What each screen shows",
+                           subtitle: "A look decides what every screen shows. Pick a cell to change one screen in one look.") {
+                    legend
+                }
+                ScrollView([.vertical, .horizontal]) {
+                    Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 10) {
+                        GridRow {
+                            Color.clear.frame(width: 120, height: 1)
+                            ForEach(screens) { s in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(s.name).font(Signal.sans(13, .bold)).lineLimit(1)
+                                    Text(s.role == .stage ? "Stage" : "Audience").font(Signal.sans(11)).foregroundStyle(Signal.inkSubtle)
+                                }
+                                .frame(width: 200, alignment: .leading)
+                            }
+                        }
+                        ForEach(store.show.looks) { l in
+                            GridRow {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(l.name).font(Signal.sans(13, .bold)).foregroundStyle(ui.lookCell?.look == l.id ? Signal.accent : Signal.ink)
+                                    if l.id == store.currentLook.id { StatusChip("Live", .live) }
+                                    else { Button("Take live") { live.perform(.setLook(l.id)) }.buttonStyle(.borderless).font(Signal.sans(11)) }
+                                }
+                                .frame(width: 120, alignment: .leading)
+                                ForEach(screens) { s in cell(l, s) }
+                            }
+                        }
+                    }
+                    .padding(.bottom, 16)
+                }
             }
+            .padding(.horizontal, 20).padding(.top, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Signal.bg)
+            LookCellInspector()
+        }
+        .onAppear {
+            if case .look(let id) = DesignWindow.shared.pick {
+                selectLook(id ?? ui.lookCell?.look)
+            } else {
+                selectLook(ui.lookCell?.look)
+                DesignWindow.shared.select(.look(ui.lookCell?.look))
+            }
+        }
+    }
+
+    private var legend: some View {
+        HStack(spacing: 12) {
+            ForEach(Layer.allCases) { l in
+                HStack(spacing: 5) {
+                    RoundedRectangle(cornerRadius: Signal.rXS).fill(LookPicture.tint(l)).frame(width: 8, height: 8)
+                    Text(l.title).font(Signal.sans(11)).foregroundStyle(Signal.inkMuted)
+                }
+            }
+        }
+    }
+
+    private func cell(_ l: Look, _ s: ScreenConfig) -> some View {
+        let sl = l.look(for: s.id)
+        let on = ui.lookCell == .init(look: l.id, screen: s.id)
+        return Button {
+            ui.lookCell = .init(look: l.id, screen: s.id)
+            DesignWindow.shared.select(.look(l.id))
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                LookPicture(screen: s, look: sl).frame(width: 184, height: 103.5)
+                HStack(spacing: 4) {
+                    ForEach(Layer.allCases) { layer in
+                        RoundedRectangle(cornerRadius: Signal.rXS)
+                            .fill(sl.layers.contains(layer) ? LookPicture.tint(layer) : .clear)
+                            .overlay(RoundedRectangle(cornerRadius: Signal.rXS).stroke(sl.layers.contains(layer) ? .clear : Signal.lineStrong))
+                            .frame(width: 8, height: 8)
+                    }
+                    Spacer(minLength: 4)
+                    Text(LookPicture.styleName(s, sl)).font(Signal.sans(10)).foregroundStyle(Signal.inkSubtle).lineLimit(1)
+                }
+            }
+            .padding(8)
+            .frame(width: 200)
+            .background(RoundedRectangle(cornerRadius: Signal.rMD).fill(on ? Signal.accentSoft : Signal.surface))
+            .overlay(RoundedRectangle(cornerRadius: Signal.rMD).stroke(on ? Signal.accent : Signal.line, lineWidth: on ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

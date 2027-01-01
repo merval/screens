@@ -437,9 +437,9 @@ struct AllScreenSettingsSheet: View {
             HStack { PageHeader(eyebrow: "Video out", title: "All screen settings"); Button("Done") { close() }.keyboardShortcut(.defaultAction) }
                 .padding(20)
             Hairline()
-            ScreensPane { ScreenSetupView().environment(\.embeddedPage, true) }
+            ScreenSetupView().environment(\.embeddedPage, true)
         }
         .frame(width: 980, height: 720)
-        .screensWindowRoot()
+        .background(Signal.bg)
     }
 }

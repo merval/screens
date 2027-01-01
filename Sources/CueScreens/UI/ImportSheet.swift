@@ -125,7 +125,6 @@ struct ImportSheet: View {
     @State private var result: Importer.Result?
     @State private var liveReport: String?
     @State private var targeted = false
-    @State private var planning = false
     @State private var planningSongs = false
 
     var body: some View {
@@ -133,8 +132,10 @@ struct ImportSheet: View {
             HStack {
                 Text("Import into Screens").font(Signal.heading)
                 Spacer()
-                if working { ProgressView().controlSize(.small); Text("Importing…") }
-                Button("Done") { dismiss() }.disabled(working)
+                if source != .services {
+                    if working { ProgressView().controlSize(.small); Text("Importing…") }
+                    Button("Done") { dismiss() }.disabled(working)
+                }
             }.padding(20)
             Divider()
             HStack(alignment: .top, spacing: 0) {
@@ -151,17 +152,18 @@ struct ImportSheet: View {
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(source.rawValue).font(.title2.bold())
+                        if source != .services { Text(source.rawValue).font(.title2.bold()) }
                         sourceControls
-                        if let result { report(result) }
-                        if let liveReport { Text(liveReport).textSelection(.enabled) }
+                        if source != .services {
+                            if let result { report(result) }
+                            if let liveReport { Text(liveReport).textSelection(.enabled) }
+                        }
                     }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
         .frame(width: 820, height: 580)
         .interactiveDismissDisabled(working)
-        .screensSheet(isPresented: $planning) { PlanningCenterImport() }
         .screensSheet(isPresented: $planningSongs) { PlanningCenterSongsBrowser() }
     }
 
@@ -195,12 +197,7 @@ struct ImportSheet: View {
                     .font(.callout).foregroundStyle(.secondary).padding(.top, 8)
             }
         case .services:
-            Text("Choose a service type and upcoming plan. Screens imports the service order and matches songs with your library.")
-                .foregroundStyle(.secondary)
-            Button("Browse Planning Center plans…") { planning = true }
-            Button("Browse Planning Center songs…") { planningSongs = true }
-            Text("Connection setup is available in the plan browser. Reimporting a plan updates its existing service.")
-                .font(.callout).foregroundStyle(.secondary)
+            PlanningCenterImport(working: $working)
         case .songs:
             Button("Browse Planning Center songs…") { planningSongs = true }
             Text("Import songs already in your church’s Planning Center library, including SongSelect lyrics and supported text attachments.")

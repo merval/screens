@@ -1,4 +1,8 @@
 ## Unreleased
+- Open the plan browser directly in File → Import → Planning Center and remove the duplicate playlist sidebar button.
+- Restore the Looks grid with per-screen previews, Take Live controls and the selected screen inspector.
+- Update the Settings sidebar and detail immediately when switching pages, even if the saved preference update is delayed.
+- Keep Settings responsive while Connections checks for saved keys. Refresh OpenAI model choices on request.
 - Edit looks, themes, stage layouts and lower thirds in the current center column when selected from the design sidebar. Share the editor with the dedicated design window instead of opening another window for theme and stage selections.
 - Share secondary-window appearance, bounded sidebar/detail panes and presentation insets across Settings, Screen Setup, Looks/Themes/Stage and design editor sheets. Preserve editor scrolling and prevent duplicate insets; let the media preview fit beside its inspector.
 - Package a local beta as a versioned DMG with an Applications shortcut and SHA-256 checksum using `Tools/make_dmg.sh`.
